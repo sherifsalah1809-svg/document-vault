@@ -408,8 +408,6 @@
     </div>
     <div class="topbar-actions">
       <button class="btn primary" id="addDocBtn">＋ Add Document</button>
-      <button class="btn" id="backupBtn" title="Download a backup file">⬇ Backup</button>
-      <button class="btn" id="restoreBtn" title="Restore from a backup file">⬆ Restore</button>
       <button class="btn" id="driveSyncBtn" title="Upload all documents and attachments to Google Drive">🔄 Sync to Drive</button>
       <button class="btn" id="driveRestoreBtn" title="Pull your latest Google Drive backup down to this device">⬇️ Restore from Drive</button>
       <button class="btn" id="installAppBtn" title="Install Document Vault as an app" style="display:none;">📲 Install App</button>
@@ -418,7 +416,6 @@
       <img src="data:image/jpeg;base64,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" alt="Sherif Salah" />
       <span>Sherif Salah</span>
     </div>
-    <input type="file" id="restoreFileInput" accept="application/json" style="display:none;" />
   </header>
 
   <div class="ios-install-hint" id="iosInstallHint" style="display:none;">
@@ -444,7 +441,7 @@
         <div id="tagList" style="display:flex;flex-wrap:wrap;"></div>
       </div>
       <div class="side-section">
-        <div class="hint">All documents are stored only in this browser (IndexedDB). Nothing is uploaded anywhere. Use <strong>Backup</strong> regularly to save a copy you can restore later or move to another device.</div>
+        <div class="hint">All documents are stored only in this browser (IndexedDB). Use <strong>Sync to Drive</strong> regularly to save a copy you can restore later or move to another device.</div>
       </div>
     </aside>
 
@@ -571,12 +568,12 @@
 <script type="module">
 /* ============================================================
    Document Vault — self-contained personal document manager.
-   All data lives in the browser's IndexedDB. Nothing leaves
-   the device. Use Backup/Restore to move data between devices.
+   All data lives in the browser's IndexedDB. Use Sync to Drive /
+   Restore from Drive to move data between devices.
    Author: Sherif Salah
    ============================================================ */
 
-// ---------- Save-to-device capability (for Backup & file download) ----------
+// ---------- Save-to-device capability (for individual file downloads) ----------
 let downloadsCap = null;
 (async () => {
   try {
@@ -1715,60 +1712,6 @@ document.querySelectorAll('.side-item[data-view]').forEach(el => {
     updateActiveStates();
     renderGrid();
   });
-});
-
-// ---------- Backup / Restore ----------
-document.getElementById('backupBtn').addEventListener('click', async () => {
-  const payload = {
-    app: 'Document Vault',
-    author: 'Sherif Salah',
-    exportedAt: new Date().toISOString(),
-    version: 1,
-    folders,
-    documents
-  };
-  const json = JSON.stringify(payload);
-  const dataUrl = 'data:application/json;base64,' + btoa(unescape(encodeURIComponent(json)));
-  const stamp = new Date().toISOString().slice(0,10);
-  const ok = await saveFileToDevice(`document-vault-backup-${stamp}.json`, dataUrl);
-  if (ok) showToast('Backup downloaded');
-});
-
-document.getElementById('restoreBtn').addEventListener('click', () => {
-  document.getElementById('restoreFileInput').click();
-});
-document.getElementById('restoreFileInput').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  try {
-    const text = await file.text();
-    const data = JSON.parse(text);
-    if (!data || !Array.isArray(data.documents)) throw new Error('Not a valid backup file');
-    const mode = confirm('Click OK to MERGE this backup with your current vault, or Cancel to REPLACE everything currently stored with this backup.');
-    if (mode) {
-      // merge: add/update by id
-      for (const d of data.documents) {
-        if (!documents.some(x => x.id === d.id)) documents.push(d);
-        else Object.assign(documents.find(x => x.id === d.id), d);
-        await idbPut('documents', d);
-      }
-      (data.folders || []).forEach(f => { if (!folders.includes(f)) folders.push(f); });
-      await saveFolders();
-    } else {
-      await idbClearAll();
-      documents = data.documents;
-      folders = data.folders && data.folders.length ? data.folders : folders;
-      for (const d of documents) await idbPut('documents', d);
-      await saveFolders();
-    }
-    render();
-    showToast('Restore complete');
-  } catch (err) {
-    console.error(err);
-    showToast('Could not read that backup file');
-  } finally {
-    e.target.value = '';
-  }
 });
 
 // ---------- Mobile sidebar ----------
