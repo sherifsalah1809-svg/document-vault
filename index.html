@@ -1178,36 +1178,59 @@ function iconForType(type) {
   return { id:'🪪', certificate:'🎓', contract:'📄', pdf:'📑', other:'🗃️' }[type] || '🗃️';
 }
 
-// ---------- Auto-tagging from document name ----------
+// ---------- Auto-tagging from a document's name and metadata ----------
 const TAG_STOPWORDS = new Set([
   // English
   'the','a','an','of','for','and','or','to','in','on','at','is','are','my','your','this','that',
   'document','doc','docs','file','files','copy','scan','scanned','final','new','old','draft',
-  'untitled','image','img','photo','pic','v1','v2','v3',
+  'untitled','image','img','photo','pic','v1','v2','v3','other','pdf',
   // Arabic
   'في','من','على','إلى','عن','مع','هذا','هذه','ذلك','التي','الذي','و','أو','ثم','قد'
 ]);
 
-// Guesses a handful of tags from a document's name — split into words, drop
-// stopwords/pure numbers, strip the Arabic definite article ("ال") for a
-// cleaner tag, lowercase Latin words, and cap at 5.
-function autoTagsFromName(name) {
-  if (!name) return [];
-  const rawWords = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const seen = new Set();
-  const tags = [];
-  for (let raw of rawWords) {
-    if (/^\d+$/.test(raw)) continue;
+// Cleans one chunk of text into candidate tag words: split on anything that
+// isn't a letter/number, drop pure numbers, strip the Arabic definite article
+// ("ال") for a cleaner tag, and lowercase Latin words. Returns them in order,
+// deduped against `seen` (shared across every source so nothing repeats).
+function tagWordsFrom(text, seen, limit) {
+  const out = [];
+  if (!text) return out;
+  const rawWords = String(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  for (const raw of rawWords) {
+    if (out.length >= limit) break;
+    if (/^\d{1,3}$/.test(raw)) continue; // skip short numbers (page counts, "2", etc.)
     let tag = /[A-Za-z]/.test(raw) ? raw.toLowerCase() : raw;
     if (/^ال/.test(tag) && tag.length > 4) tag = tag.slice(2);
     if (tag.length < 2) continue;
     if (TAG_STOPWORDS.has(tag)) continue;
     if (seen.has(tag)) continue;
     seen.add(tag);
-    tags.push(tag);
-    if (tags.length >= 5) break;
+    out.push(tag);
   }
-  return tags;
+  return out;
+}
+
+// Guesses tags for a document from everything we know about it, not just its
+// name: its folder and type, any notes, and — once indexed — the text
+// extracted from an attached PDF. The name is weighted most heavily (and
+// checked first), each other source only contributes a couple of words, and
+// the whole thing is capped at 8 tags.
+function autoTagsFromDoc(doc) {
+  if (!doc) return [];
+  const seen = new Set();
+  const tags = [];
+  tags.push(...tagWordsFrom(doc.name, seen, 5));
+  if (doc.type) tags.push(...tagWordsFrom(doc.type, seen, 1));
+  if (doc.folder) tags.push(...tagWordsFrom(doc.folder, seen, 1));
+  tags.push(...tagWordsFrom(doc.notes, seen, 2));
+  tags.push(...tagWordsFrom(doc.contentText, seen, 3));
+  return tags.slice(0, 8);
+}
+
+// Back-compat alias used by the Add/Edit modal, where only the name (and
+// whatever else is already filled in on the form) is available yet.
+function autoTagsFromName(name, extra) {
+  return autoTagsFromDoc({ name, ...(extra || {}) });
 }
 
 // ---------- Load & persist ----------
@@ -1222,10 +1245,11 @@ async function loadAll() {
   }
 
   // Give any document that has no tags yet a first guess at tags from its
-  // name, so documents added before this feature aren't left untagged.
+  // name and metadata (folder, type, notes, extracted PDF text), so
+  // documents added before this feature aren't left untagged.
   for (const doc of documents) {
     if (!doc.tags || !doc.tags.length) {
-      const auto = autoTagsFromName(doc.name);
+      const auto = autoTagsFromDoc(doc);
       if (auto.length) {
         doc.tags = auto;
         await idbPut('documents', doc);
@@ -1512,11 +1536,23 @@ function renderTagPills() {
   });
 }
 
-// Auto-suggest tags from the name as soon as the person moves on from it —
-// only when they haven't already added tags of their own.
+// Whatever folder/type/notes are already filled in on the form, so tag
+// suggestions can draw on more than just the name even before saving.
+function currentFormMetadata() {
+  return {
+    folder: document.getElementById('fieldFolder').value,
+    type: document.getElementById('fieldType').value,
+    notes: document.getElementById('fieldNotes').value
+  };
+}
+
+// Auto-suggest tags from the name (and whatever else is filled in) as soon
+// as the person moves on from the name field — only when they haven't
+// already added tags of their own.
 document.getElementById('fieldName').addEventListener('blur', () => {
   if (currentTags.length) return;
-  const auto = autoTagsFromName(document.getElementById('fieldName').value.trim());
+  const name = document.getElementById('fieldName').value.trim();
+  const auto = autoTagsFromName(name, currentFormMetadata());
   if (auto.length) {
     currentTags = auto;
     renderTagPills();
@@ -1528,7 +1564,7 @@ document.getElementById('saveDocBtn').addEventListener('click', async () => {
   if (!name) { showToast('Please enter a document name'); return; }
   if (!currentTags.length) {
     // Fallback in case the blur handler above never fired.
-    currentTags = autoTagsFromName(name);
+    currentTags = autoTagsFromName(name, currentFormMetadata());
     if (currentTags.length) renderTagPills();
   }
   const folder = document.getElementById('fieldFolder').value;
@@ -1562,6 +1598,14 @@ document.getElementById('saveDocBtn').addEventListener('click', async () => {
       showToast('Saved. Indexing PDF text for search…');
       extractPdfText(pendingFile.dataUrl).then(async text => {
         doc.contentText = text;
+        // Now that the PDF's text is indexed, see if it suggests a couple
+        // more tags beyond what the name/folder/type already gave it.
+        const seen = new Set((doc.tags || []).map(t => (/[A-Za-z]/.test(t) ? t.toLowerCase() : t)));
+        const extra = tagWordsFrom(text, seen, 3);
+        if (extra.length) {
+          doc.tags = [...(doc.tags || []), ...extra];
+          render();
+        }
         await idbPut('documents', doc);
       });
     } else if (pendingFile.mime && pendingFile.mime.startsWith('text/')) {
