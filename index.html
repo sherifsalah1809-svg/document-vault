@@ -448,9 +448,6 @@
     <main class="content">
       <div class="summary-row">
         <div class="summary-card"><div class="num" id="sumTotal">0</div><div class="label">Total documents</div></div>
-        <div class="summary-card warn"><div class="num" id="sumExpiring">0</div><div class="label">Expiring within 30 days</div></div>
-        <div class="summary-card danger"><div class="num" id="sumExpired">0</div><div class="label">Expired</div></div>
-        <div class="summary-card ok"><div class="num" id="sumFolders">0</div><div class="label">Folders</div></div>
         <div class="summary-card"><div class="num" id="sumStorage">0 KB</div><div class="label">Approx. storage used</div></div>
       </div>
 
@@ -1326,12 +1323,7 @@ function updateActiveStates() {
 
 function renderSummary() {
   const total = documents.length;
-  const expiring = documents.filter(d => expiryStatus(d.expiry) === 'soon').length;
-  const expired = documents.filter(d => expiryStatus(d.expiry) === 'expired').length;
   document.getElementById('sumTotal').textContent = total;
-  document.getElementById('sumExpiring').textContent = expiring;
-  document.getElementById('sumExpired').textContent = expired;
-  document.getElementById('sumFolders').textContent = folders.length;
   const bytes = documents.reduce((acc, d) => acc + (d.size || 0), 0);
   document.getElementById('sumStorage').textContent = fmtBytes(bytes);
 }
