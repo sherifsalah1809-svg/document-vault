@@ -570,7 +570,15 @@ async function saveFileToDevice(filename, dataUrl) {
   }
 }
 
-// ---------- Google Drive sync (uses the viewer's own connected Google Drive) ----------
+// ---------- Google Drive sync ----------
+// Two paths, chosen automatically at sync time:
+//  1) Inside the Claude artifact viewer: use the viewer's own connected Google Drive
+//     through the mcp capability (window.claude.use('mcp')).
+//  2) Anywhere else (e.g. this app published on GitHub Pages): sign in directly with
+//     Google Identity Services and call the Drive REST API from the browser.
+const GOOGLE_CLIENT_ID = '521152741192-5o7v2hh6httmfdq3kdbdcourgev569qk.apps.googleusercontent.com';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+
 let mcpCap = null;
 (async () => {
   try {
@@ -582,36 +590,121 @@ let mcpCap = null;
   }
 })();
 
+// Preload the Google Identity Services script in the background so that, when the
+// user clicks Sync, requesting the access token happens immediately in response to
+// their click (some browsers block popups opened after an async delay).
+let gisReady = false;
+(function preloadGis() {
+  if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+    gisReady = true;
+    return;
+  }
+  const script = document.createElement('script');
+  script.src = 'https://accounts.google.com/gsi/client';
+  script.async = true;
+  script.onload = () => { gisReady = true; };
+  script.onerror = () => { gisReady = false; };
+  document.head.appendChild(script);
+})();
+
+let googleAccessToken = null;
+let gisTokenClient = null;
+
+function ensureGoogleAccessToken() {
+  if (googleAccessToken) return Promise.resolve(googleAccessToken);
+  if (!gisReady || !window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+    return Promise.reject(new Error('Google Sign-In has not finished loading yet — try again in a moment.'));
+  }
+  return new Promise((resolve, reject) => {
+    gisTokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: DRIVE_SCOPE,
+      callback: (resp) => {
+        if (resp.error) { reject(new Error(resp.error)); return; }
+        googleAccessToken = resp.access_token;
+        resolve(googleAccessToken);
+      },
+      error_callback: (err) => reject(new Error(err && err.type ? err.type : 'Google sign-in was cancelled')),
+    });
+    gisTokenClient.requestAccessToken({ prompt: '' });
+  });
+}
+
 function dataUrlToBase64(dataUrl) {
   const idx = dataUrl.indexOf(',');
   return idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl;
 }
 
 async function callDrive(tool, input) {
+  // mcp (Claude artifact) path.
   const res = await mcpCap.callTool('Google Drive', tool, input);
   return res && res.payload !== undefined ? res.payload : res;
 }
 
-async function syncToGoogleDrive() {
-  if (!mcpCap) {
-    showToast('Connecting to Google Drive… if this is the first time, approve the connection and click Sync again.');
-    try { mcpCap = await window.claude.use('mcp'); } catch (e) {}
-    if (!mcpCap) { showToast('Google Drive is not available in this view'); return; }
+async function driveApiFetch(url, options = {}) {
+  // Direct REST path.
+  const token = await ensureGoogleAccessToken();
+  const res = await fetch(url, {
+    ...options,
+    headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` }
+  });
+  if (!res.ok) {
+    if (res.status === 401) googleAccessToken = null; // token expired/revoked — re-auth next time
+    const text = await res.text().catch(() => '');
+    throw new Error(`Drive API error ${res.status}: ${text.slice(0, 300)}`);
   }
+  return res.json();
+}
+
+async function directCreateFolder(name) {
+  return driveApiFetch('https://www.googleapis.com/drive/v3/files', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder' })
+  });
+}
+
+async function directUploadFile({ name, parentId, mimeType, base64Data }) {
+  const metadata = { name, parents: parentId ? [parentId] : undefined };
+  const boundary = 'docvault-' + Math.random().toString(16).slice(2);
+  const body =
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+    `--${boundary}\r\nContent-Type: ${mimeType}\r\nContent-Transfer-Encoding: base64\r\n\r\n${base64Data}\r\n` +
+    `--${boundary}--`;
+  return driveApiFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+    method: 'POST',
+    headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+    body
+  });
+}
+
+async function syncToGoogleDrive() {
   if (!documents.length) { showToast('No documents to sync yet'); return; }
 
+  const useMcp = !!mcpCap;
   const btn = document.getElementById('driveSyncBtn');
   const originalLabel = btn.textContent;
   btn.disabled = true;
 
   try {
+    if (!useMcp) {
+      btn.textContent = 'Connecting to Google…';
+      await ensureGoogleAccessToken();
+    }
+
     const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ');
     btn.textContent = 'Creating folder…';
-    const folder = await callDrive('create_file', {
-      title: `Document Vault Backup — ${stamp}`,
-      contentMimeType: 'application/vnd.google-apps.folder'
-    });
-    const folderId = folder && (folder.id || (folder.file && folder.file.id));
+    let folderId;
+    if (useMcp) {
+      const folder = await callDrive('create_file', {
+        title: `Document Vault Backup — ${stamp}`,
+        contentMimeType: 'application/vnd.google-apps.folder'
+      });
+      folderId = folder && (folder.id || (folder.file && folder.file.id));
+    } else {
+      const folder = await directCreateFolder(`Document Vault Backup — ${stamp}`);
+      folderId = folder && folder.id;
+    }
     if (!folderId) throw new Error('Could not read the new Drive folder id back from the response.');
 
     let done = 0;
@@ -619,13 +712,19 @@ async function syncToGoogleDrive() {
     for (const doc of withFiles) {
       done++;
       btn.textContent = `Uploading ${done} of ${withFiles.length}…`;
-      await callDrive('create_file', {
-        title: doc.fileName || doc.name,
-        parentId: folderId,
-        base64Content: dataUrlToBase64(doc.dataUrl),
-        contentMimeType: doc.mime || 'application/octet-stream',
-        disableConversionToGoogleType: true
-      });
+      const mimeType = doc.mime || 'application/octet-stream';
+      const base64Data = dataUrlToBase64(doc.dataUrl);
+      if (useMcp) {
+        await callDrive('create_file', {
+          title: doc.fileName || doc.name,
+          parentId: folderId,
+          base64Content: base64Data,
+          contentMimeType: mimeType,
+          disableConversionToGoogleType: true
+        });
+      } else {
+        await directUploadFile({ name: doc.fileName || doc.name, parentId: folderId, mimeType, base64Data });
+      }
     }
 
     // A readable index of every document's metadata, including any with no attached file.
@@ -634,18 +733,28 @@ async function syncToGoogleDrive() {
       issueDate: d.issue || null, expirationDate: d.expiry || null,
       notes: d.notes || '', fileName: d.fileName || null
     }));
-    await callDrive('create_file', {
-      title: 'vault-index.json',
-      parentId: folderId,
-      textContent: JSON.stringify(index, null, 2),
-      contentMimeType: 'application/json',
-      disableConversionToGoogleType: true
-    });
+    const indexJson = JSON.stringify(index, null, 2);
+    if (useMcp) {
+      await callDrive('create_file', {
+        title: 'vault-index.json',
+        parentId: folderId,
+        textContent: indexJson,
+        contentMimeType: 'application/json',
+        disableConversionToGoogleType: true
+      });
+    } else {
+      await directUploadFile({
+        name: 'vault-index.json',
+        parentId: folderId,
+        mimeType: 'application/json',
+        base64Data: btoa(unescape(encodeURIComponent(indexJson)))
+      });
+    }
 
     showToast(`Synced ${withFiles.length} document${withFiles.length===1?'':'s'} to Google Drive`);
   } catch (e) {
     console.error('Google Drive sync failed', e);
-    showToast('Google Drive sync failed — check the connection and try again');
+    showToast(e && e.message ? e.message : 'Google Drive sync failed — check the connection and try again');
   } finally {
     btn.disabled = false;
     btn.textContent = originalLabel;
