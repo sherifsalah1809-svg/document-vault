@@ -114,6 +114,28 @@
     font-size:14px;line-height:1;padding:2px 4px;
   }
   .ios-install-hint .hint-close:hover{color:var(--text);}
+
+  #appRoot{visibility:hidden;}
+  .auth-gate{
+    position:fixed; inset:0; z-index:9999;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--bg); padding:20px;
+  }
+  .auth-gate .gate-card{
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:40px 36px; text-align:center; max-width:360px; width:100%;
+  }
+  .auth-gate .gate-mark{font-size:40px; margin-bottom:10px;}
+  .auth-gate h1{font-size:20px; margin:0 0 8px;}
+  .auth-gate p{color:var(--text-dim); font-size:14px; line-height:1.5; margin:0 0 24px;}
+  .auth-gate button{
+    width:100%; padding:12px; border-radius:10px; border:1px solid var(--border);
+    background:var(--accent); color:#fff; font-size:15px; font-weight:600; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; gap:10px;
+  }
+  .auth-gate button:disabled{opacity:.65; cursor:default;}
+  .auth-gate button svg{background:#fff; border-radius:3px; padding:1px;}
+  .auth-gate .gate-error{color:var(--danger); font-size:13px; margin-top:16px; display:none;}
   .profile-badge{
     display:flex;align-items:center;gap:8px;
     padding:4px 12px 4px 4px;
@@ -382,7 +404,21 @@
 </style>
 </head>
 <body>
-<div class="app">
+
+<div class="auth-gate" id="authGate">
+  <div class="gate-card">
+    <div class="gate-mark">🗂️🔒</div>
+    <h1>Document Vault</h1>
+    <p>This vault only opens for Sherif Salah's Google account. Sign in to unlock your documents on this device.</p>
+    <button id="gateSignInBtn">
+      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 6.1 29.5 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 15.1 18.9 12 24 12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 6.1 29.5 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.4 26.7 36 24 36c-5.3 0-9.7-3.1-11.3-7.6l-6.5 5C9.6 39.6 16.3 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.2 5.7l6.2 5.2C40.5 36.6 44 31 44 24c0-1.3-.1-2.7-.4-3.5z"/></svg>
+      <span>Sign in with Google</span>
+    </button>
+    <div class="gate-error" id="gateError"></div>
+  </div>
+</div>
+
+<div class="app" id="appRoot">
 
   <header class="topbar">
     <button class="btn icon-only" id="menuToggle" title="Folders & tags" style="display:none;">☰</button>
@@ -396,6 +432,7 @@
       <button class="btn" id="backupBtn" title="Download a backup file">⬇ Backup</button>
       <button class="btn" id="restoreBtn" title="Restore from a backup file">⬆ Restore</button>
       <button class="btn" id="driveSyncBtn" title="Upload all documents and attachments to Google Drive">🔄 Sync to Drive</button>
+      <button class="btn" id="driveRestoreBtn" title="Pull your latest Google Drive backup down to this device">⬇️ Restore from Drive</button>
       <button class="btn" id="installAppBtn" title="Install Document Vault as an app" style="display:none;">📲 Install App</button>
     </div>
     <div class="profile-badge">
@@ -658,7 +695,7 @@ async function verifySignedInAccount(accessToken) {
   }
 }
 
-function ensureGoogleAccessToken() {
+function ensureGoogleAccessToken(promptMode) {
   if (googleAccessToken) return Promise.resolve(googleAccessToken);
   if (!gisReady || !window.google || !window.google.accounts || !window.google.accounts.oauth2) {
     return Promise.reject(new Error('Google Sign-In has not finished loading yet — try again in a moment.'));
@@ -682,7 +719,7 @@ function ensureGoogleAccessToken() {
       },
       error_callback: (err) => reject(new Error(err && err.type ? err.type : 'Google sign-in was cancelled')),
     });
-    gisTokenClient.requestAccessToken({ prompt: '' });
+    gisTokenClient.requestAccessToken({ prompt: promptMode !== undefined ? promptMode : '' });
   });
 }
 
@@ -765,13 +802,15 @@ async function syncToGoogleDrive() {
 
     let done = 0;
     const withFiles = documents.filter(d => d.dataUrl);
+    const driveFileIdByDocId = {};
     for (const doc of withFiles) {
       done++;
       btn.textContent = `Uploading ${done} of ${withFiles.length}…`;
       const mimeType = doc.mime || 'application/octet-stream';
       const base64Data = dataUrlToBase64(doc.dataUrl);
+      let uploaded;
       if (useMcp) {
-        await callDrive('create_file', {
+        uploaded = await callDrive('create_file', {
           title: doc.fileName || doc.name,
           parentId: folderId,
           base64Content: base64Data,
@@ -779,15 +818,23 @@ async function syncToGoogleDrive() {
           disableConversionToGoogleType: true
         });
       } else {
-        await directUploadFile({ name: doc.fileName || doc.name, parentId: folderId, mimeType, base64Data });
+        uploaded = await directUploadFile({ name: doc.fileName || doc.name, parentId: folderId, mimeType, base64Data });
       }
+      const uploadedId = uploaded && (uploaded.id || (uploaded.file && uploaded.file.id));
+      if (uploadedId) driveFileIdByDocId[doc.id] = uploadedId;
     }
 
-    // A readable index of every document's metadata, including any with no attached file.
+    // A full index of every document's metadata (including any with no attached
+    // file), with enough detail — id, driveFileId, mime, etc. — to fully
+    // reconstruct the vault later via "Restore from Drive" on another device.
     const index = documents.map(d => ({
+      id: d.id, createdAt: d.createdAt,
       name: d.name, folder: d.folder, type: d.type, tags: d.tags || [],
       issueDate: d.issue || null, expirationDate: d.expiry || null,
-      notes: d.notes || '', fileName: d.fileName || null
+      notes: d.notes || '', fileName: d.fileName || null,
+      mime: d.mime || null, size: d.size || null,
+      contentText: d.contentText || '',
+      driveFileId: driveFileIdByDocId[d.id] || null
     }));
     const indexJson = JSON.stringify(index, null, 2);
     if (useMcp) {
@@ -817,6 +864,124 @@ async function syncToGoogleDrive() {
   }
 }
 document.getElementById('driveSyncBtn').addEventListener('click', syncToGoogleDrive);
+
+async function directDownloadFileBlob(fileId) {
+  const token = await ensureGoogleAccessToken();
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  if (!res.ok) throw new Error(`Could not download a file from Drive (${res.status}).`);
+  return res.blob();
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function directListDriveBackupFolders() {
+  const q = encodeURIComponent("mimeType='application/vnd.google-apps.folder' and name contains 'Document Vault Backup' and trashed=false");
+  const data = await driveApiFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=createdTime desc&pageSize=10&fields=files(id,name,createdTime)`);
+  return data.files || [];
+}
+
+async function directListFolderChildren(folderId) {
+  const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
+  const data = await driveApiFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=1000&fields=files(id,name,mimeType)`);
+  return data.files || [];
+}
+
+async function restoreFromGoogleDrive() {
+  if (mcpCap) {
+    showToast('Restore from Drive isn\'t available in the Claude preview — open the installed app or the live website to restore.');
+    return;
+  }
+  const btn = document.getElementById('driveRestoreBtn');
+  const originalLabel = btn.textContent;
+  btn.disabled = true;
+
+  try {
+    btn.textContent = 'Connecting to Google…';
+    await ensureGoogleAccessToken();
+
+    btn.textContent = 'Finding latest backup…';
+    const backupFolders = await directListDriveBackupFolders();
+    if (!backupFolders.length) {
+      showToast('No backups found in Google Drive yet — use "Sync to Drive" on a device with your documents first.');
+      return;
+    }
+    const latest = backupFolders[0];
+
+    btn.textContent = 'Reading backup…';
+    const children = await directListFolderChildren(latest.id);
+    const indexFile = children.find(f => f.name === 'vault-index.json');
+    if (!indexFile) throw new Error('That Drive backup is missing its vault-index.json file.');
+    const index = await driveApiFetch(`https://www.googleapis.com/drive/v3/files/${indexFile.id}?alt=media`);
+    if (!Array.isArray(index)) throw new Error('That Drive backup\'s index file looks corrupted.');
+
+    const fileIds = new Set(children.map(f => f.id));
+    const withFiles = index.filter(d => d.driveFileId && fileIds.has(d.driveFileId));
+    let done = 0;
+    const restoredDocs = [];
+    for (const entry of index) {
+      let dataUrl = null;
+      if (entry.driveFileId && fileIds.has(entry.driveFileId)) {
+        done++;
+        btn.textContent = `Downloading ${done} of ${withFiles.length}…`;
+        const blob = await directDownloadFileBlob(entry.driveFileId);
+        dataUrl = await blobToDataUrl(blob);
+      }
+      restoredDocs.push({
+        id: entry.id || uid(),
+        createdAt: entry.createdAt || Date.now(),
+        name: entry.name,
+        folder: entry.folder || 'Other',
+        type: entry.type || 'other',
+        issue: entry.issueDate || null,
+        expiry: entry.expirationDate || null,
+        notes: entry.notes || '',
+        tags: entry.tags || [],
+        fileName: entry.fileName || null,
+        mime: entry.mime || null,
+        size: entry.size || null,
+        dataUrl,
+        contentText: entry.contentText || ''
+      });
+    }
+
+    const stamp = latest.name.replace('Document Vault Backup — ', '');
+    const mode = confirm(`Restore the Google Drive backup from ${stamp}?\n\nClick OK to MERGE it with what's already on this device, or Cancel to REPLACE everything on this device with that backup.`);
+    if (mode) {
+      for (const d of restoredDocs) {
+        if (!documents.some(x => x.id === d.id)) documents.push(d);
+        else Object.assign(documents.find(x => x.id === d.id), d);
+        await idbPut('documents', d);
+      }
+      Array.from(new Set(restoredDocs.map(d => d.folder))).forEach(f => { if (!folders.includes(f)) folders.push(f); });
+      await saveFolders();
+    } else {
+      await idbClearAll();
+      documents = restoredDocs;
+      const incomingFolders = Array.from(new Set(restoredDocs.map(d => d.folder)));
+      folders = incomingFolders.length ? incomingFolders : folders;
+      for (const d of documents) await idbPut('documents', d);
+      await saveFolders();
+    }
+    render();
+    showToast(`Restored ${restoredDocs.length} document${restoredDocs.length===1?'':'s'} from Google Drive`);
+  } catch (e) {
+    console.error('Google Drive restore failed', e);
+    showToast(e && e.message ? e.message : 'Restore from Google Drive failed — check the connection and try again');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalLabel;
+  }
+}
+document.getElementById('driveRestoreBtn').addEventListener('click', restoreFromGoogleDrive);
 
 // ---------- Optional PDF text-extraction (best effort) ----------
 let pdfjsLib = null;
@@ -1546,12 +1711,62 @@ document.addEventListener('keydown', (e) => {
   }
 })();
 
-// ---------- Init ----------
-(async function init() {
+// ---------- Sign-in gate ----------
+// Documents never load, and the app never renders, until Google confirms
+// this is ALLOWED_GOOGLE_EMAIL's own browser — same pattern as the other
+// apps (Training App, Budget App). Inside the Claude artifact preview the
+// artifact itself is already private to its owner, so the gate is skipped
+// there and the app opens straight away, as before.
+const isArtifactSandbox = !!(window.claude && typeof window.claude.use === 'function');
+
+function showGate(errorMsg) {
+  document.getElementById('authGate').style.display = 'flex';
+  document.getElementById('appRoot').style.visibility = 'hidden';
+  const err = document.getElementById('gateError');
+  if (errorMsg) { err.textContent = errorMsg; err.style.display = 'block'; }
+  else { err.style.display = 'none'; }
+}
+
+async function unlockApp() {
+  document.getElementById('authGate').style.display = 'none';
+  document.getElementById('appRoot').style.visibility = 'visible';
   await loadAll();
   populateFolderSelect(folders[0]);
   render();
-})();
+}
+
+async function attemptSignIn(silent) {
+  const btn = document.getElementById('gateSignInBtn');
+  const label = btn.querySelector('span');
+  btn.disabled = true;
+  if (label) label.textContent = silent ? 'Checking your sign-in…' : 'Signing in…';
+  try {
+    await ensureGoogleAccessToken(silent ? 'none' : '');
+    await unlockApp();
+  } catch (e) {
+    // A failed silent attempt on page load is expected (no active Google
+    // session yet) — just leave the plain sign-in button, no scary error.
+    showGate(silent ? null : (e && e.message ? e.message : 'Sign-in was cancelled or failed. Please try again.'));
+  } finally {
+    btn.disabled = false;
+    if (label) label.textContent = 'Sign in with Google';
+  }
+}
+
+document.getElementById('gateSignInBtn').addEventListener('click', () => attemptSignIn(false));
+
+// ---------- Init ----------
+if (isArtifactSandbox) {
+  document.getElementById('authGate').style.display = 'none';
+  (async function init() {
+    await loadAll();
+    populateFolderSelect(folders[0]);
+    render();
+  })();
+} else {
+  showGate();
+  attemptSignIn(true); // try a silent, no-popup sign-in first
+}
 </script>
 </body>
 </html>
