@@ -577,7 +577,10 @@ async function saveFileToDevice(filename, dataUrl) {
 //  2) Anywhere else (e.g. this app published on GitHub Pages): sign in directly with
 //     Google Identity Services and call the Drive REST API from the browser.
 const GOOGLE_CLIENT_ID = '521152741192-5o7v2hh6httmfdq3kdbdcourgev569qk.apps.googleusercontent.com';
-const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file email';
+// This app is for one person's own Drive only. Any sign-in with a different
+// Google account is rejected before anything is uploaded.
+const ALLOWED_GOOGLE_EMAIL = 'sherifsalah1809@gmail.com';
 
 let mcpCap = null;
 (async () => {
@@ -610,6 +613,22 @@ let gisReady = false;
 let googleAccessToken = null;
 let gisTokenClient = null;
 
+async function verifySignedInAccount(accessToken) {
+  const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: { Authorization: `Bearer ${accessToken}` }
+  });
+  if (!res.ok) throw new Error('Could not verify which Google account signed in.');
+  const info = await res.json();
+  const email = (info.email || '').toLowerCase();
+  if (email !== ALLOWED_GOOGLE_EMAIL.toLowerCase()) {
+    // Revoke the token immediately so this session has no lingering access to the wrong account.
+    try {
+      await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(accessToken)}`, { method: 'POST' });
+    } catch (e) { /* best effort */ }
+    throw new Error(`This app only syncs to ${ALLOWED_GOOGLE_EMAIL} — you signed in as ${info.email || 'a different account'}. Please sign out of that Google account and try again.`);
+  }
+}
+
 function ensureGoogleAccessToken() {
   if (googleAccessToken) return Promise.resolve(googleAccessToken);
   if (!gisReady || !window.google || !window.google.accounts || !window.google.accounts.oauth2) {
@@ -619,8 +638,16 @@ function ensureGoogleAccessToken() {
     gisTokenClient = google.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
       scope: DRIVE_SCOPE,
-      callback: (resp) => {
+      hint: ALLOWED_GOOGLE_EMAIL,
+      callback: async (resp) => {
         if (resp.error) { reject(new Error(resp.error)); return; }
+        try {
+          await verifySignedInAccount(resp.access_token);
+        } catch (e) {
+          googleAccessToken = null;
+          reject(e);
+          return;
+        }
         googleAccessToken = resp.access_token;
         resolve(googleAccessToken);
       },
