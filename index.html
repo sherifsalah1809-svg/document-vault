@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Document Vault</title>
+<meta name="author" content="Sherif Salah" />
+<style>
+  :root{
+    --bg:#f4f6f9;
+    --panel:#ffffff;
+    --panel-2:#f9fafb;
+    --border:#e3e7ee;
+    --text:#1b2430;
+    --text-dim:#5c6b7a;
+    --accent:#2457d6;
+    --accent-dim:#e8eefc;
+    --danger:#d6402f;
+    --danger-dim:#fde9e6;
+    --warn:#c97a12;
+    --warn-dim:#fdf0dc;
+    --ok:#1f9254;
+    --ok-dim:#e4f6ec;
+    --radius:12px;
+    --shadow:0 1px 2px rgba(20,30,50,.06), 0 6px 18px rgba(20,30,50,.06);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    min-height:100vh;
+  }
+  button{font-family:inherit;}
+  ::selection{background:var(--accent-dim);}
+
+  .app{
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+  }
+
+  /* ---------- Header ---------- */
+  header.topbar{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:12px 18px;
+    background:var(--panel);
+    border-bottom:1px solid var(--border);
+    position:sticky;
+    top:0;
+    z-index:30;
+    flex-wrap:wrap;
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-weight:700;
+    font-size:17px;
+    margin-right:6px;
+    white-space:nowrap;
+  }
+  .brand .mark{
+    width:30px;height:30px;border-radius:8px;
+    background:linear-gradient(135deg,var(--accent),#7aa0ff);
+    display:flex;align-items:center;justify-content:center;
+    color:#fff;font-size:16px;
+  }
+  .search-wrap{
+    flex:1 1 260px;
+    min-width:160px;
+    position:relative;
+  }
+  .search-wrap input{
+    width:100%;
+    padding:9px 12px 9px 34px;
+    border-radius:10px;
+    border:1px solid var(--border);
+    background:var(--panel-2);
+    color:var(--text);
+    font-size:14px;
+    outline:none;
+  }
+  .search-wrap input:focus{border-color:var(--accent);}
+  .search-wrap .icon{
+    position:absolute;left:11px;top:50%;transform:translateY(-50%);
+    color:var(--text-dim);font-size:14px;pointer-events:none;
+  }
+  .topbar-actions{display:flex;gap:8px;flex-wrap:wrap;}
+  .profile-badge{
+    display:flex;align-items:center;gap:8px;
+    padding:4px 12px 4px 4px;
+    border:1px solid var(--border);
+    border-radius:999px;
+    background:var(--panel-2);
+    white-space:nowrap;
+  }
+  .profile-badge img{
+    width:30px;height:30px;border-radius:50%;object-fit:cover;flex:0 0 auto;
+  }
+  .profile-badge span{font-size:13px;font-weight:600;color:var(--text);}
+  .btn{
+    border:1px solid var(--border);
+    background:var(--panel-2);
+    color:var(--text);
+    padding:8px 13px;
+    border-radius:9px;
+    font-size:13.5px;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    transition:background .12s, border-color .12s;
+    white-space:nowrap;
+  }
+  .btn:hover{background:var(--accent-dim);border-color:var(--accent);}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .btn.primary:hover{filter:brightness(1.07);}
+  .btn.danger{color:var(--danger);}
+  .btn.danger:hover{background:var(--danger-dim);border-color:var(--danger);}
+  .btn.icon-only{padding:8px 10px;}
+  .btn:disabled{opacity:.5;cursor:not-allowed;}
+
+  /* ---------- Layout ---------- */
+  .layout{
+    display:flex;
+    flex:1;
+    min-height:0;
+  }
+  aside.sidebar{
+    width:250px;
+    flex:0 0 auto;
+    background:var(--panel);
+    border-right:1px solid var(--border);
+    padding:16px 14px;
+    overflow-y:auto;
+    max-height:calc(100vh - 60px);
+    position:sticky;
+    top:60px;
+  }
+  .side-section{margin-bottom:22px;}
+  .side-title{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    color:var(--text-dim);
+    font-weight:700;
+    margin-bottom:8px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+  .side-title .add-mini{
+    cursor:pointer;color:var(--accent);font-size:15px;line-height:1;
+    padding:2px 5px;border-radius:5px;
+  }
+  .side-title .add-mini:hover{background:var(--accent-dim);}
+  .side-item{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:6px;
+    padding:7px 9px;
+    border-radius:8px;
+    cursor:pointer;
+    font-size:13.5px;
+    color:var(--text);
+    margin-bottom:2px;
+  }
+  .side-item:hover{background:var(--panel-2);}
+  .side-item.active{background:var(--accent-dim);color:var(--accent);font-weight:600;}
+  .side-item .count{
+    font-size:11px;color:var(--text-dim);background:var(--panel-2);
+    padding:1px 7px;border-radius:20px;
+  }
+  .side-item.active .count{background:rgba(255,255,255,.5);color:var(--accent);}
+  .folder-del{
+    opacity:0;font-size:12px;color:var(--text-dim);padding:2px 4px;border-radius:5px;
+  }
+  .side-item:hover .folder-del{opacity:1;}
+  .folder-del:hover{color:var(--danger);}
+
+  .tag-chip-mini{
+    display:inline-flex;align-items:center;gap:5px;
+    padding:4px 9px;margin:0 6px 6px 0;
+    border-radius:20px;font-size:12px;
+    border:1px solid var(--border);
+    cursor:pointer;background:var(--panel-2);color:var(--text-dim);
+  }
+  .tag-chip-mini.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+
+  main.content{
+    flex:1;
+    min-width:0;
+    padding:18px 22px 60px;
+  }
+
+  /* ---------- Dashboard summary ---------- */
+  .summary-row{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:12px;
+    margin-bottom:18px;
+  }
+  .summary-card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:14px 16px;
+    box-shadow:var(--shadow);
+  }
+  .summary-card .num{font-size:22px;font-weight:700;}
+  .summary-card .label{font-size:12px;color:var(--text-dim);margin-top:2px;}
+  .summary-card.warn .num{color:var(--warn);}
+  .summary-card.danger .num{color:var(--danger);}
+  .summary-card.ok .num{color:var(--ok);}
+
+  .content-header{
+    display:flex;align-items:center;justify-content:space-between;
+    margin-bottom:14px;flex-wrap:wrap;gap:10px;
+  }
+  .content-header h2{margin:0;font-size:18px;}
+  .sort-select{
+    padding:7px 10px;border-radius:8px;border:1px solid var(--border);
+    background:var(--panel);color:var(--text);font-size:13px;
+  }
+
+  .doc-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(230px,1fr));
+    gap:14px;
+  }
+  .doc-card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:14px;
+    box-shadow:var(--shadow);
+    cursor:pointer;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    position:relative;
+  }
+  .doc-card:hover{border-color:var(--accent);}
+  .doc-top{display:flex;align-items:flex-start;gap:10px;}
+  .doc-icon{
+    width:38px;height:38px;border-radius:9px;flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;
+    font-size:18px;background:var(--accent-dim);color:var(--accent);
+  }
+  .doc-name{font-weight:600;font-size:14px;line-height:1.3;word-break:break-word;}
+  .doc-folder{font-size:12px;color:var(--text-dim);}
+  .doc-tags{display:flex;flex-wrap:wrap;gap:5px;}
+  .doc-tag{
+    font-size:11px;background:var(--panel-2);border:1px solid var(--border);
+    padding:2px 8px;border-radius:20px;color:var(--text-dim);
+  }
+  .exp-badge{
+    font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;
+    align-self:flex-start;
+  }
+  .exp-badge.expired{background:var(--danger-dim);color:var(--danger);}
+  .exp-badge.soon{background:var(--warn-dim);color:var(--warn);}
+  .exp-badge.ok{background:var(--ok-dim);color:var(--ok);}
+  .exp-badge.none{background:var(--panel-2);color:var(--text-dim);}
+
+  .empty-state{
+    text-align:center;padding:70px 20px;color:var(--text-dim);
+  }
+  .empty-state .big{font-size:40px;margin-bottom:10px;}
+  .empty-state h3{color:var(--text);margin:0 0 6px;}
+
+  /* ---------- Modal ---------- */
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(10,14,22,.5);
+    display:none;align-items:flex-start;justify-content:center;
+    z-index:100;padding:40px 16px;overflow-y:auto;
+  }
+  .modal-overlay.open{display:flex;}
+  .modal{
+    background:var(--panel);
+    border-radius:16px;
+    width:100%;max-width:560px;
+    box-shadow:0 20px 60px rgba(0,0,0,.3);
+    padding:22px 24px 24px;
+    margin-bottom:40px;
+  }
+  .modal h3{margin:0 0 16px;font-size:17px;display:flex;justify-content:space-between;align-items:center;}
+  .modal .close-x{cursor:pointer;color:var(--text-dim);font-size:20px;line-height:1;}
+  .field{margin-bottom:14px;}
+  .field label{
+    display:block;font-size:12.5px;font-weight:600;margin-bottom:5px;color:var(--text-dim);
+  }
+  .field input[type=text],
+  .field input[type=date],
+  .field select,
+  .field textarea{
+    width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--border);
+    background:var(--panel-2);color:var(--text);font-size:13.5px;font-family:inherit;outline:none;
+  }
+  .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);}
+  .field textarea{resize:vertical;min-height:60px;}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .file-drop{
+    border:1.5px dashed var(--border);border-radius:10px;padding:18px;text-align:center;
+    color:var(--text-dim);font-size:13px;cursor:pointer;background:var(--panel-2);
+  }
+  .file-drop.drag{border-color:var(--accent);background:var(--accent-dim);color:var(--accent);}
+  .file-drop .fname{color:var(--text);font-weight:600;margin-top:4px;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;}
+  .tag-input-row{display:flex;flex-wrap:wrap;gap:6px;border:1px solid var(--border);border-radius:9px;padding:7px 8px;background:var(--panel-2);}
+  .tag-input-row input{border:none;background:transparent;outline:none;flex:1;min-width:80px;font-size:13px;color:var(--text);}
+  .tag-pill{
+    display:inline-flex;align-items:center;gap:5px;background:var(--accent-dim);color:var(--accent);
+    padding:3px 8px;border-radius:20px;font-size:12px;
+  }
+  .tag-pill span{cursor:pointer;font-weight:700;}
+  .hint{font-size:11.5px;color:var(--text-dim);margin-top:4px;}
+
+  /* ---------- Viewer modal ---------- */
+  .viewer-body{display:flex;flex-direction:column;gap:14px;}
+  .viewer-preview{
+    border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--panel-2);
+    min-height:160px;display:flex;align-items:center;justify-content:center;
+  }
+  .viewer-preview img{max-width:100%;max-height:420px;display:block;}
+  .viewer-preview iframe{width:100%;height:420px;border:none;}
+  .viewer-meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px;}
+  .viewer-meta .k{color:var(--text-dim);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;}
+  .viewer-meta .v{margin-top:2px;}
+  .viewer-notes{font-size:13.5px;line-height:1.5;color:var(--text);background:var(--panel-2);padding:10px 12px;border-radius:9px;white-space:pre-wrap;}
+
+  .toast{
+    position:fixed;bottom:22px;left:50%;transform:translateX(-50%);
+    background:var(--text);color:var(--bg);padding:10px 18px;border-radius:10px;
+    font-size:13.5px;z-index:200;box-shadow:0 10px 30px rgba(0,0,0,.25);
+    opacity:0;pointer-events:none;transition:opacity .25s, transform .25s;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(-6px);}
+
+  @media (max-width: 820px){
+    aside.sidebar{
+      position:fixed;left:0;top:0;bottom:0;z-index:60;
+      transform:translateX(-100%);transition:transform .2s;
+      max-height:100vh;box-shadow:0 0 40px rgba(0,0,0,.3);
+    }
+    aside.sidebar.open{transform:translateX(0);}
+    .sidebar-backdrop{
+      display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;
+    }
+    .sidebar-backdrop.open{display:block;}
+    .brand small{display:none;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <button class="btn icon-only" id="menuToggle" title="Folders & tags" style="display:none;">☰</button>
+    <div class="brand"><span class="mark">🗂️</span> Document Vault</div>
+    <div class="search-wrap">
+      <span class="icon">🔎</span>
+      <input type="text" id="searchInput" placeholder="Search by name, tag, notes, or document text…" />
+    </div>
+    <div class="topbar-actions">
+      <button class="btn primary" id="addDocBtn">＋ Add Document</button>
+      <button class="btn" id="backupBtn" title="Download a backup file">⬇ Backup</button>
+      <button class="btn" id="restoreBtn" title="Restore from a backup file">⬆ Restore</button>
+      <button class="btn" id="driveSyncBtn" title="Upload all documents and attachments to Google Drive">🔄 Sync to Drive</button>
+    </div>
+    <div class="profile-badge">
+      <img src="data:image/jpeg;base64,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" alt="Sherif Salah" />
+      <span>Sherif Salah</span>
+    </div>
+    <input type="file" id="restoreFileInput" accept="application/json" style="display:none;" />
+  </header>
+
+  <div class="layout">
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="side-section">
+        <div class="side-title">Overview</div>
+        <div class="side-item active" data-view="all">All Documents <span class="count" id="countAll">0</span></div>
+        <div class="side-item" data-view="expiring">⏰ Expiring Soon <span class="count" id="countExpiring">0</span></div>
+        <div class="side-item" data-view="expired">⛔ Expired <span class="count" id="countExpired">0</span></div>
+      </div>
+      <div class="side-section">
+        <div class="side-title">Folders <span class="add-mini" id="addFolderBtn">＋</span></div>
+        <div id="folderList"></div>
+      </div>
+      <div class="side-section">
+        <div class="side-title">Tags</div>
+        <div id="tagList" style="display:flex;flex-wrap:wrap;"></div>
+      </div>
+      <div class="side-section">
+        <div class="hint">All documents are stored only in this browser (IndexedDB). Nothing is uploaded anywhere. Use <strong>Backup</strong> regularly to save a copy you can restore later or move to another device.</div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div class="summary-row">
+        <div class="summary-card"><div class="num" id="sumTotal">0</div><div class="label">Total documents</div></div>
+        <div class="summary-card warn"><div class="num" id="sumExpiring">0</div><div class="label">Expiring within 30 days</div></div>
+        <div class="summary-card danger"><div class="num" id="sumExpired">0</div><div class="label">Expired</div></div>
+        <div class="summary-card ok"><div class="num" id="sumFolders">0</div><div class="label">Folders</div></div>
+        <div class="summary-card"><div class="num" id="sumStorage">0 KB</div><div class="label">Approx. storage used</div></div>
+      </div>
+
+      <div class="content-header">
+        <h2 id="viewTitle">All Documents</h2>
+        <select class="sort-select" id="sortSelect">
+          <option value="recent">Sort: Recently added</option>
+          <option value="name">Sort: Name (A–Z)</option>
+          <option value="expiry">Sort: Expiration date</option>
+        </select>
+      </div>
+
+      <div id="docGrid" class="doc-grid"></div>
+      <div id="emptyState" class="empty-state" style="display:none;">
+        <div class="big">📭</div>
+        <h3>No documents found</h3>
+        <div>Try a different search or folder, or add your first document.</div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Add/Edit Document Modal -->
+<div class="modal-overlay" id="docModalOverlay">
+  <div class="modal">
+    <h3><span id="docModalTitle">Add Document</span><span class="close-x" data-close="docModalOverlay">✕</span></h3>
+    <div id="fileDropZone" class="file-drop">
+      <div>📎 Click to choose a file, or drag &amp; drop</div>
+      <div class="fname" id="fileNameLabel"></div>
+      <input type="file" id="fileInput" style="display:none;" />
+    </div>
+    <div class="hint" id="fileHint" style="margin-bottom:14px;"></div>
+
+    <div class="field">
+      <label>Document name</label>
+      <input type="text" id="fieldName" placeholder="e.g. Passport, Car Insurance Contract…" />
+    </div>
+    <div class="two-col">
+      <div class="field">
+        <label>Folder</label>
+        <select id="fieldFolder"></select>
+      </div>
+      <div class="field">
+        <label>Document type</label>
+        <select id="fieldType">
+          <option value="id">ID</option>
+          <option value="certificate">Certificate</option>
+          <option value="contract">Contract</option>
+          <option value="pdf">PDF / Scan</option>
+          <option value="other" selected>Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="field">
+        <label>Issue date (optional)</label>
+        <input type="date" id="fieldIssue" />
+      </div>
+      <div class="field">
+        <label>Expiration date (optional)</label>
+        <input type="date" id="fieldExpiry" />
+      </div>
+    </div>
+    <div class="field">
+      <label>Tags</label>
+      <div class="tag-input-row" id="tagInputRow">
+        <input type="text" id="tagInput" placeholder="Type a tag and press Enter…" />
+      </div>
+    </div>
+    <div class="field">
+      <label>Notes</label>
+      <textarea id="fieldNotes" placeholder="Any extra detail you want to remember…"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" data-close="docModalOverlay">Cancel</button>
+      <button class="btn primary" id="saveDocBtn">Save Document</button>
+    </div>
+  </div>
+</div>
+
+<!-- Viewer Modal -->
+<div class="modal-overlay" id="viewModalOverlay">
+  <div class="modal" style="max-width:640px;">
+    <h3><span id="viewModalTitle">Document</span><span class="close-x" data-close="viewModalOverlay">✕</span></h3>
+    <div class="viewer-body">
+      <div class="viewer-preview" id="viewerPreview"></div>
+      <div class="viewer-meta" id="viewerMeta"></div>
+      <div class="viewer-notes" id="viewerNotes" style="display:none;"></div>
+      <div class="modal-actions">
+        <button class="btn danger" id="deleteDocBtn">🗑 Delete</button>
+        <button class="btn" id="downloadDocBtn">⬇ Download file</button>
+        <button class="btn primary" id="editDocBtn">✎ Edit</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- New Folder Modal -->
+<div class="modal-overlay" id="folderModalOverlay">
+  <div class="modal" style="max-width:360px;">
+    <h3><span>New Folder</span><span class="close-x" data-close="folderModalOverlay">✕</span></h3>
+    <div class="field">
+      <label>Folder name</label>
+      <input type="text" id="newFolderName" placeholder="e.g. Family, Vehicle, Property…" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn" data-close="folderModalOverlay">Cancel</button>
+      <button class="btn primary" id="createFolderBtn">Create</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+/* ============================================================
+   Document Vault — self-contained personal document manager.
+   All data lives in the browser's IndexedDB. Nothing leaves
+   the device. Use Backup/Restore to move data between devices.
+   Author: Sherif Salah
+   ============================================================ */
+
+// ---------- Save-to-device capability (for Backup & file download) ----------
+let downloadsCap = null;
+(async () => {
+  try {
+    if (window.claude && typeof window.claude.use === 'function') {
+      downloadsCap = await window.claude.use('downloads');
+    }
+  } catch (e) {
+    downloadsCap = null;
+  }
+})();
+
+async function saveFileToDevice(filename, dataUrl) {
+  // dataUrl: "data:<mime>;base64,<data>"
+  if (downloadsCap && typeof downloadsCap.save === 'function') {
+    try {
+      await downloadsCap.save({ filename, data: dataUrl });
+      return true;
+    } catch (e) {
+      console.warn('Save was declined or failed', e);
+      showToast('Save was cancelled or is unavailable here');
+      return false;
+    }
+  }
+  // Fallback (e.g. when viewed outside the artifact sandbox): classic link download.
+  try {
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return true;
+  } catch (e) {
+    showToast('Could not save the file in this environment');
+    return false;
+  }
+}
+
+// ---------- Google Drive sync (uses the viewer's own connected Google Drive) ----------
+let mcpCap = null;
+(async () => {
+  try {
+    if (window.claude && typeof window.claude.use === 'function') {
+      mcpCap = await window.claude.use('mcp');
+    }
+  } catch (e) {
+    mcpCap = null;
+  }
+})();
+
+function dataUrlToBase64(dataUrl) {
+  const idx = dataUrl.indexOf(',');
+  return idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl;
+}
+
+async function callDrive(tool, input) {
+  const res = await mcpCap.callTool('Google Drive', tool, input);
+  return res && res.payload !== undefined ? res.payload : res;
+}
+
+async function syncToGoogleDrive() {
+  if (!mcpCap) {
+    showToast('Connecting to Google Drive… if this is the first time, approve the connection and click Sync again.');
+    try { mcpCap = await window.claude.use('mcp'); } catch (e) {}
+    if (!mcpCap) { showToast('Google Drive is not available in this view'); return; }
+  }
+  if (!documents.length) { showToast('No documents to sync yet'); return; }
+
+  const btn = document.getElementById('driveSyncBtn');
+  const originalLabel = btn.textContent;
+  btn.disabled = true;
+
+  try {
+    const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    btn.textContent = 'Creating folder…';
+    const folder = await callDrive('create_file', {
+      title: `Document Vault Backup — ${stamp}`,
+      contentMimeType: 'application/vnd.google-apps.folder'
+    });
+    const folderId = folder && (folder.id || (folder.file && folder.file.id));
+    if (!folderId) throw new Error('Could not read the new Drive folder id back from the response.');
+
+    let done = 0;
+    const withFiles = documents.filter(d => d.dataUrl);
+    for (const doc of withFiles) {
+      done++;
+      btn.textContent = `Uploading ${done} of ${withFiles.length}…`;
+      await callDrive('create_file', {
+        title: doc.fileName || doc.name,
+        parentId: folderId,
+        base64Content: dataUrlToBase64(doc.dataUrl),
+        contentMimeType: doc.mime || 'application/octet-stream',
+        disableConversionToGoogleType: true
+      });
+    }
+
+    // A readable index of every document's metadata, including any with no attached file.
+    const index = documents.map(d => ({
+      name: d.name, folder: d.folder, type: d.type, tags: d.tags || [],
+      issueDate: d.issue || null, expirationDate: d.expiry || null,
+      notes: d.notes || '', fileName: d.fileName || null
+    }));
+    await callDrive('create_file', {
+      title: 'vault-index.json',
+      parentId: folderId,
+      textContent: JSON.stringify(index, null, 2),
+      contentMimeType: 'application/json',
+      disableConversionToGoogleType: true
+    });
+
+    showToast(`Synced ${withFiles.length} document${withFiles.length===1?'':'s'} to Google Drive`);
+  } catch (e) {
+    console.error('Google Drive sync failed', e);
+    showToast('Google Drive sync failed — check the connection and try again');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalLabel;
+  }
+}
+document.getElementById('driveSyncBtn').addEventListener('click', syncToGoogleDrive);
+
+// ---------- Optional PDF text-extraction (best effort) ----------
+let pdfjsLib = null;
+(async () => {
+  try {
+    pdfjsLib = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.7.76/build/pdf.min.mjs');
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.7.76/build/pdf.worker.min.mjs';
+  } catch (e) {
+    console.warn('PDF text extraction unavailable (offline or blocked). Filename/tag search still works.', e);
+    pdfjsLib = null;
+  }
+})();
+
+async function extractPdfText(dataUrl) {
+  if (!pdfjsLib) return '';
+  try {
+    const res = await fetch(dataUrl);
+    const buf = await res.arrayBuffer();
+    const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+    let text = '';
+    const maxPages = Math.min(doc.numPages, 25);
+    for (let i = 1; i <= maxPages; i++) {
+      const page = await doc.getPage(i);
+      const content = await page.getTextContent();
+      text += content.items.map(it => it.str).join(' ') + '\n';
+      if (text.length > 20000) break;
+    }
+    return text.slice(0, 20000);
+  } catch (e) {
+    console.warn('Could not extract text from PDF', e);
+    return '';
+  }
+}
+
+// ---------- IndexedDB layer ----------
+const DB_NAME = 'documentVaultDB';
+const DB_VERSION = 1;
+let dbPromise = new Promise((resolve, reject) => {
+  const req = indexedDB.open(DB_NAME, DB_VERSION);
+  req.onupgradeneeded = (e) => {
+    const db = e.target.result;
+    if (!db.objectStoreNames.contains('documents')) {
+      const store = db.createObjectStore('documents', { keyPath: 'id' });
+      store.createIndex('folder', 'folder', { unique: false });
+      store.createIndex('expiry', 'expiry', { unique: false });
+    }
+    if (!db.objectStoreNames.contains('meta')) {
+      db.createObjectStore('meta', { keyPath: 'key' });
+    }
+  };
+  req.onsuccess = (e) => resolve(e.target.result);
+  req.onerror = (e) => reject(e);
+});
+
+async function idbGetAll(storeName) {
+  const db = await dbPromise;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbPut(storeName, value) {
+  const db = await dbPromise;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).put(value);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function idbDelete(storeName, key) {
+  const db = await dbPromise;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function idbClearAll() {
+  const db = await dbPromise;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['documents', 'meta'], 'readwrite');
+    tx.objectStore('documents').clear();
+    tx.objectStore('meta').clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// ---------- App state ----------
+let documents = [];
+let folders = ['IDs', 'Certificates', 'Contracts', 'Other'];
+let currentView = 'all';       // all | expiring | expired | folder:<name> | tag:<name>
+let searchQuery = '';
+let sortMode = 'recent';
+let editingDocId = null;
+let pendingFile = null; // { name, type, size, dataUrl }
+let currentTags = [];
+let viewingDocId = null;
+
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2));
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+function daysUntil(dateStr) {
+  if (!dateStr) return null;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const d = new Date(dateStr + 'T00:00:00');
+  return Math.round((d - today) / 86400000);
+}
+function expiryStatus(dateStr) {
+  if (!dateStr) return 'none';
+  const d = daysUntil(dateStr);
+  if (d < 0) return 'expired';
+  if (d <= 30) return 'soon';
+  return 'ok';
+}
+function fmtDate(dateStr) {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' });
+}
+function fmtBytes(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1024*1024) return (n/1024).toFixed(1) + ' KB';
+  return (n/1024/1024).toFixed(2) + ' MB';
+}
+function iconForType(type) {
+  return { id:'🪪', certificate:'🎓', contract:'📄', pdf:'📑', other:'🗃️' }[type] || '🗃️';
+}
+
+// ---------- Load & persist ----------
+async function loadAll() {
+  documents = await idbGetAll('documents');
+  const metaRows = await idbGetAll('meta');
+  const folderRow = metaRows.find(r => r.key === 'folders');
+  if (folderRow && Array.isArray(folderRow.value) && folderRow.value.length) {
+    folders = folderRow.value;
+  } else {
+    await idbPut('meta', { key: 'folders', value: folders });
+  }
+}
+async function saveFolders() {
+  await idbPut('meta', { key: 'folders', value: folders });
+}
+
+// ---------- Rendering ----------
+function render() {
+  renderSidebar();
+  renderSummary();
+  renderGrid();
+}
+
+function allTagsSorted() {
+  const set = new Map();
+  documents.forEach(d => (d.tags||[]).forEach(t => set.set(t, (set.get(t)||0)+1)));
+  return [...set.entries()].sort((a,b) => b[1]-a[1]);
+}
+
+function renderSidebar() {
+  const total = documents.length;
+  const expiring = documents.filter(d => expiryStatus(d.expiry) === 'soon').length;
+  const expired = documents.filter(d => expiryStatus(d.expiry) === 'expired').length;
+  document.getElementById('countAll').textContent = total;
+  document.getElementById('countExpiring').textContent = expiring;
+  document.getElementById('countExpired').textContent = expired;
+
+  // folders
+  const folderListEl = document.getElementById('folderList');
+  folderListEl.innerHTML = '';
+  folders.forEach(f => {
+    const count = documents.filter(d => d.folder === f).length;
+    const item = document.createElement('div');
+    item.className = 'side-item' + (currentView === 'folder:' + f ? ' active' : '');
+    item.innerHTML = `<span>📁 ${escapeHtml(f)}</span><span style="display:flex;align-items:center;gap:6px;"><span class="count">${count}</span><span class="folder-del" title="Delete folder">✕</span></span>`;
+    item.addEventListener('click', (e) => {
+      if (e.target.classList.contains('folder-del')) return;
+      currentView = 'folder:' + f;
+      updateActiveStates();
+      renderGrid();
+    });
+    item.querySelector('.folder-del').addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteFolder(f);
+    });
+    folderListEl.appendChild(item);
+  });
+
+  // tags
+  const tagListEl = document.getElementById('tagList');
+  tagListEl.innerHTML = '';
+  allTagsSorted().forEach(([tag, count]) => {
+    const chip = document.createElement('div');
+    chip.className = 'tag-chip-mini' + (currentView === 'tag:' + tag ? ' active' : '');
+    chip.textContent = `${tag} (${count})`;
+    chip.addEventListener('click', () => {
+      currentView = currentView === 'tag:' + tag ? 'all' : 'tag:' + tag;
+      updateActiveStates();
+      renderGrid();
+    });
+    tagListEl.appendChild(chip);
+  });
+}
+
+function updateActiveStates() {
+  document.querySelectorAll('.side-item[data-view]').forEach(el => {
+    el.classList.toggle('active', el.dataset.view === currentView);
+  });
+  renderSidebar();
+  closeMobileSidebar();
+}
+
+function renderSummary() {
+  const total = documents.length;
+  const expiring = documents.filter(d => expiryStatus(d.expiry) === 'soon').length;
+  const expired = documents.filter(d => expiryStatus(d.expiry) === 'expired').length;
+  document.getElementById('sumTotal').textContent = total;
+  document.getElementById('sumExpiring').textContent = expiring;
+  document.getElementById('sumExpired').textContent = expired;
+  document.getElementById('sumFolders').textContent = folders.length;
+  const bytes = documents.reduce((acc, d) => acc + (d.size || 0), 0);
+  document.getElementById('sumStorage').textContent = fmtBytes(bytes);
+}
+
+function matchesSearch(doc, q) {
+  if (!q) return true;
+  q = q.toLowerCase();
+  const hay = [
+    doc.name, doc.folder, doc.notes, doc.type,
+    (doc.tags||[]).join(' '),
+    doc.contentText || ''
+  ].join(' ').toLowerCase();
+  return hay.includes(q);
+}
+
+function getFilteredDocs() {
+  let list = documents.slice();
+  if (currentView === 'expiring') list = list.filter(d => expiryStatus(d.expiry) === 'soon');
+  else if (currentView === 'expired') list = list.filter(d => expiryStatus(d.expiry) === 'expired');
+  else if (currentView.startsWith('folder:')) {
+    const f = currentView.slice(7);
+    list = list.filter(d => d.folder === f);
+  } else if (currentView.startsWith('tag:')) {
+    const t = currentView.slice(4);
+    list = list.filter(d => (d.tags||[]).includes(t));
+  }
+  if (searchQuery) list = list.filter(d => matchesSearch(d, searchQuery));
+
+  if (sortMode === 'name') list.sort((a,b) => a.name.localeCompare(b.name));
+  else if (sortMode === 'expiry') list.sort((a,b) => {
+    if (!a.expiry && !b.expiry) return 0;
+    if (!a.expiry) return 1;
+    if (!b.expiry) return -1;
+    return a.expiry.localeCompare(b.expiry);
+  });
+  else list.sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+
+  return list;
+}
+
+function viewTitleFor() {
+  if (currentView === 'all') return 'All Documents';
+  if (currentView === 'expiring') return '⏰ Expiring Soon';
+  if (currentView === 'expired') return '⛔ Expired';
+  if (currentView.startsWith('folder:')) return '📁 ' + currentView.slice(7);
+  if (currentView.startsWith('tag:')) return '# ' + currentView.slice(4);
+  return 'Documents';
+}
+
+function renderGrid() {
+  document.getElementById('viewTitle').textContent = viewTitleFor();
+  const grid = document.getElementById('docGrid');
+  const empty = document.getElementById('emptyState');
+  const list = getFilteredDocs();
+  grid.innerHTML = '';
+  if (!list.length) {
+    empty.style.display = 'block';
+    grid.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+  grid.style.display = 'grid';
+
+  list.forEach(doc => {
+    const status = expiryStatus(doc.expiry);
+    const card = document.createElement('div');
+    card.className = 'doc-card';
+    card.innerHTML = `
+      <div class="doc-top">
+        <div class="doc-icon">${iconForType(doc.type)}</div>
+        <div>
+          <div class="doc-name">${escapeHtml(doc.name)}</div>
+          <div class="doc-folder">📁 ${escapeHtml(doc.folder || '—')}</div>
+        </div>
+      </div>
+      ${doc.expiry ? `<div class="exp-badge ${status}">${status === 'expired' ? 'Expired ' + fmtDate(doc.expiry) : status === 'soon' ? 'Expires ' + fmtDate(doc.expiry) : 'Valid until ' + fmtDate(doc.expiry)}</div>` : `<div class="exp-badge none">No expiration</div>`}
+      <div class="doc-tags">${(doc.tags||[]).map(t => `<span class="doc-tag">${escapeHtml(t)}</span>`).join('')}</div>
+    `;
+    card.addEventListener('click', () => openViewer(doc.id));
+    grid.appendChild(card);
+  });
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ---------- Folder management ----------
+function deleteFolder(name) {
+  const inUse = documents.some(d => d.folder === name);
+  if (inUse) {
+    if (!confirm(`"${name}" still contains documents. Delete the folder anyway? Those documents will be moved to "Other".`)) return;
+    documents.forEach(d => { if (d.folder === name) d.folder = 'Other'; });
+    documents.filter(d => d.folder === 'Other').forEach(d => idbPut('documents', d));
+    if (!folders.includes('Other')) folders.push('Other');
+  }
+  folders = folders.filter(f => f !== name);
+  saveFolders();
+  if (currentView === 'folder:' + name) currentView = 'all';
+  render();
+}
+
+document.getElementById('addFolderBtn').addEventListener('click', () => {
+  document.getElementById('newFolderName').value = '';
+  openModal('folderModalOverlay');
+});
+document.getElementById('createFolderBtn').addEventListener('click', async () => {
+  const name = document.getElementById('newFolderName').value.trim();
+  if (!name) return;
+  if (folders.includes(name)) { showToast('Folder already exists'); return; }
+  folders.push(name);
+  await saveFolders();
+  closeModal('folderModalOverlay');
+  render();
+  showToast('Folder created');
+});
+
+// ---------- Modal helpers ----------
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('[data-close]').forEach(el => {
+  el.addEventListener('click', () => closeModal(el.dataset.close));
+});
+document.querySelectorAll('.modal-overlay').forEach(ov => {
+  ov.addEventListener('click', (e) => { if (e.target === ov) ov.classList.remove('open'); });
+});
+
+// ---------- Add/Edit document modal ----------
+function populateFolderSelect(selected) {
+  const sel = document.getElementById('fieldFolder');
+  sel.innerHTML = folders.map(f => `<option value="${escapeHtml(f)}" ${f===selected?'selected':''}>${escapeHtml(f)}</option>`).join('');
+}
+
+function resetDocForm() {
+  editingDocId = null;
+  pendingFile = null;
+  currentTags = [];
+  document.getElementById('docModalTitle').textContent = 'Add Document';
+  document.getElementById('fieldName').value = '';
+  document.getElementById('fieldType').value = 'other';
+  document.getElementById('fieldIssue').value = '';
+  document.getElementById('fieldExpiry').value = '';
+  document.getElementById('fieldNotes').value = '';
+  document.getElementById('fileNameLabel').textContent = '';
+  document.getElementById('fileHint').textContent = 'PDF, image, or any file — stored securely in this browser only.';
+  populateFolderSelect(folders[0]);
+  renderTagPills();
+}
+
+document.getElementById('addDocBtn').addEventListener('click', () => {
+  resetDocForm();
+  openModal('docModalOverlay');
+});
+
+// file drop
+const dropZone = document.getElementById('fileDropZone');
+const fileInput = document.getElementById('fileInput');
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropZone.classList.remove('drag');
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+});
+function handleFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    pendingFile = { name: file.name, mime: file.type, size: file.size, dataUrl: reader.result };
+    document.getElementById('fileNameLabel').textContent = `${file.name} (${fmtBytes(file.size)})`;
+    if (!document.getElementById('fieldName').value) {
+      document.getElementById('fieldName').value = file.name.replace(/\.[^/.]+$/, '');
+    }
+    if (file.type === 'application/pdf') document.getElementById('fieldType').value = 'pdf';
+  };
+  reader.readAsDataURL(file);
+}
+
+// tags input
+const tagInput = document.getElementById('tagInput');
+tagInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ',') {
+    e.preventDefault();
+    const val = tagInput.value.trim().replace(/,$/,'');
+    if (val && !currentTags.includes(val)) {
+      currentTags.push(val);
+      renderTagPills();
+    }
+    tagInput.value = '';
+  } else if (e.key === 'Backspace' && !tagInput.value && currentTags.length) {
+    currentTags.pop();
+    renderTagPills();
+  }
+});
+function renderTagPills() {
+  const row = document.getElementById('tagInputRow');
+  row.querySelectorAll('.tag-pill').forEach(p => p.remove());
+  currentTags.forEach(t => {
+    const pill = document.createElement('span');
+    pill.className = 'tag-pill';
+    pill.innerHTML = `${escapeHtml(t)} <span data-tag="${escapeHtml(t)}">✕</span>`;
+    pill.querySelector('span[data-tag]').addEventListener('click', () => {
+      currentTags = currentTags.filter(x => x !== t);
+      renderTagPills();
+    });
+    row.insertBefore(pill, tagInput);
+  });
+}
+
+document.getElementById('saveDocBtn').addEventListener('click', async () => {
+  const name = document.getElementById('fieldName').value.trim();
+  if (!name) { showToast('Please enter a document name'); return; }
+  const folder = document.getElementById('fieldFolder').value;
+  const type = document.getElementById('fieldType').value;
+  const issue = document.getElementById('fieldIssue').value;
+  const expiry = document.getElementById('fieldExpiry').value;
+  const notes = document.getElementById('fieldNotes').value.trim();
+
+  let doc;
+  if (editingDocId) {
+    doc = documents.find(d => d.id === editingDocId);
+  } else {
+    doc = { id: uid(), createdAt: Date.now() };
+    documents.push(doc);
+  }
+  doc.name = name;
+  doc.folder = folder;
+  doc.type = type;
+  doc.issue = issue || null;
+  doc.expiry = expiry || null;
+  doc.notes = notes;
+  doc.tags = currentTags.slice();
+
+  if (pendingFile) {
+    doc.fileName = pendingFile.name;
+    doc.mime = pendingFile.mime;
+    doc.size = pendingFile.size;
+    doc.dataUrl = pendingFile.dataUrl;
+    doc.contentText = '';
+    if (pendingFile.mime === 'application/pdf') {
+      showToast('Saved. Indexing PDF text for search…');
+      extractPdfText(pendingFile.dataUrl).then(async text => {
+        doc.contentText = text;
+        await idbPut('documents', doc);
+      });
+    } else if (pendingFile.mime && pendingFile.mime.startsWith('text/')) {
+      try { doc.contentText = atob(pendingFile.dataUrl.split(',')[1]).slice(0, 20000); } catch(e) {}
+    }
+  }
+
+  await idbPut('documents', doc);
+  closeModal('docModalOverlay');
+  render();
+  showToast(editingDocId ? 'Document updated' : 'Document added');
+});
+
+// ---------- Viewer ----------
+function openViewer(id) {
+  viewingDocId = id;
+  const doc = documents.find(d => d.id === id);
+  if (!doc) return;
+  document.getElementById('viewModalTitle').textContent = doc.name;
+  const preview = document.getElementById('viewerPreview');
+  preview.innerHTML = '';
+  if (doc.dataUrl) {
+    if (doc.mime && doc.mime.startsWith('image/')) {
+      const img = document.createElement('img');
+      img.src = doc.dataUrl;
+      preview.appendChild(img);
+    } else if (doc.mime === 'application/pdf') {
+      const iframe = document.createElement('iframe');
+      iframe.src = doc.dataUrl;
+      preview.appendChild(iframe);
+    } else {
+      preview.innerHTML = `<div style="padding:30px;text-align:center;color:var(--text-dim);">${iconForType(doc.type)}<br/>No inline preview for this file type.<br/>Use "Download file" to open it.</div>`;
+    }
+  } else {
+    preview.innerHTML = `<div style="padding:30px;color:var(--text-dim);">No file attached.</div>`;
+  }
+
+  const status = expiryStatus(doc.expiry);
+  const statusLabel = status === 'expired' ? '⛔ Expired' : status === 'soon' ? '⏰ Expiring soon' : status === 'ok' ? '✅ Valid' : '—';
+  document.getElementById('viewerMeta').innerHTML = `
+    <div><div class="k">Folder</div><div class="v">📁 ${escapeHtml(doc.folder||'—')}</div></div>
+    <div><div class="k">Type</div><div class="v">${iconForType(doc.type)} ${escapeHtml(doc.type)}</div></div>
+    <div><div class="k">Issue date</div><div class="v">${fmtDate(doc.issue)}</div></div>
+    <div><div class="k">Expiration date</div><div class="v">${fmtDate(doc.expiry)} ${doc.expiry ? '· '+statusLabel : ''}</div></div>
+    <div><div class="k">Tags</div><div class="v">${(doc.tags||[]).map(escapeHtml).join(', ') || '—'}</div></div>
+    <div><div class="k">File size</div><div class="v">${doc.size ? fmtBytes(doc.size) : '—'}</div></div>
+  `;
+  const notesEl = document.getElementById('viewerNotes');
+  if (doc.notes) { notesEl.style.display = 'block'; notesEl.textContent = doc.notes; }
+  else { notesEl.style.display = 'none'; }
+
+  document.getElementById('downloadDocBtn').disabled = !doc.dataUrl;
+  openModal('viewModalOverlay');
+}
+
+document.getElementById('downloadDocBtn').addEventListener('click', async () => {
+  const doc = documents.find(d => d.id === viewingDocId);
+  if (!doc || !doc.dataUrl) return;
+  await saveFileToDevice(doc.fileName || doc.name, doc.dataUrl);
+});
+
+document.getElementById('editDocBtn').addEventListener('click', () => {
+  const doc = documents.find(d => d.id === viewingDocId);
+  if (!doc) return;
+  editingDocId = doc.id;
+  pendingFile = null;
+  currentTags = (doc.tags||[]).slice();
+  document.getElementById('docModalTitle').textContent = 'Edit Document';
+  document.getElementById('fieldName').value = doc.name;
+  populateFolderSelect(doc.folder);
+  document.getElementById('fieldType').value = doc.type;
+  document.getElementById('fieldIssue').value = doc.issue || '';
+  document.getElementById('fieldExpiry').value = doc.expiry || '';
+  document.getElementById('fieldNotes').value = doc.notes || '';
+  document.getElementById('fileNameLabel').textContent = doc.fileName ? `Current file: ${doc.fileName}` : '';
+  document.getElementById('fileHint').textContent = 'Choose a new file only if you want to replace the current one.';
+  renderTagPills();
+  closeModal('viewModalOverlay');
+  openModal('docModalOverlay');
+});
+
+document.getElementById('deleteDocBtn').addEventListener('click', async () => {
+  const doc = documents.find(d => d.id === viewingDocId);
+  if (!doc) return;
+  if (!confirm(`Delete "${doc.name}"? This cannot be undone.`)) return;
+  await idbDelete('documents', doc.id);
+  documents = documents.filter(d => d.id !== doc.id);
+  closeModal('viewModalOverlay');
+  render();
+  showToast('Document deleted');
+});
+
+// ---------- Search / sort ----------
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  searchQuery = e.target.value.trim();
+  renderGrid();
+});
+document.getElementById('sortSelect').addEventListener('change', (e) => {
+  sortMode = e.target.value;
+  renderGrid();
+});
+
+// ---------- Top-level view links ----------
+document.querySelectorAll('.side-item[data-view]').forEach(el => {
+  el.addEventListener('click', () => {
+    currentView = el.dataset.view;
+    updateActiveStates();
+    renderGrid();
+  });
+});
+
+// ---------- Backup / Restore ----------
+document.getElementById('backupBtn').addEventListener('click', async () => {
+  const payload = {
+    app: 'Document Vault',
+    author: 'Sherif Salah',
+    exportedAt: new Date().toISOString(),
+    version: 1,
+    folders,
+    documents
+  };
+  const json = JSON.stringify(payload);
+  const dataUrl = 'data:application/json;base64,' + btoa(unescape(encodeURIComponent(json)));
+  const stamp = new Date().toISOString().slice(0,10);
+  const ok = await saveFileToDevice(`document-vault-backup-${stamp}.json`, dataUrl);
+  if (ok) showToast('Backup downloaded');
+});
+
+document.getElementById('restoreBtn').addEventListener('click', () => {
+  document.getElementById('restoreFileInput').click();
+});
+document.getElementById('restoreFileInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if (!data || !Array.isArray(data.documents)) throw new Error('Not a valid backup file');
+    const mode = confirm('Click OK to MERGE this backup with your current vault, or Cancel to REPLACE everything currently stored with this backup.');
+    if (mode) {
+      // merge: add/update by id
+      for (const d of data.documents) {
+        if (!documents.some(x => x.id === d.id)) documents.push(d);
+        else Object.assign(documents.find(x => x.id === d.id), d);
+        await idbPut('documents', d);
+      }
+      (data.folders || []).forEach(f => { if (!folders.includes(f)) folders.push(f); });
+      await saveFolders();
+    } else {
+      await idbClearAll();
+      documents = data.documents;
+      folders = data.folders && data.folders.length ? data.folders : folders;
+      for (const d of documents) await idbPut('documents', d);
+      await saveFolders();
+    }
+    render();
+    showToast('Restore complete');
+  } catch (err) {
+    console.error(err);
+    showToast('Could not read that backup file');
+  } finally {
+    e.target.value = '';
+  }
+});
+
+// ---------- Mobile sidebar ----------
+function isMobile() { return window.innerWidth <= 820; }
+function closeMobileSidebar() {
+  if (!isMobile()) return;
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarBackdrop').classList.remove('open');
+}
+function updateMenuToggleVisibility() {
+  document.getElementById('menuToggle').style.display = isMobile() ? 'inline-flex' : 'none';
+}
+document.getElementById('menuToggle').addEventListener('click', () => {
+  document.getElementById('sidebar').classList.add('open');
+  document.getElementById('sidebarBackdrop').classList.add('open');
+});
+document.getElementById('sidebarBackdrop').addEventListener('click', closeMobileSidebar);
+window.addEventListener('resize', updateMenuToggleVisibility);
+updateMenuToggleVisibility();
+
+// ---------- Keyboard ----------
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal-overlay.open').forEach(ov => ov.classList.remove('open'));
+  }
+});
+
+// ---------- Init ----------
+(async function init() {
+  await loadAll();
+  populateFolderSelect(folders[0]);
+  render();
+})();
+</script>
+</body>
+</html>
