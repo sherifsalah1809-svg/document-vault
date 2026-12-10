@@ -275,39 +275,43 @@
   }
 
   .doc-grid{
-    display:grid;
-    grid-template-columns:repeat(auto-fill,minmax(230px,1fr));
-    gap:14px;
-  }
-  .doc-card{
+    display:flex;
+    flex-direction:column;
     background:var(--panel);
     border:1px solid var(--border);
     border-radius:var(--radius);
-    padding:14px;
     box-shadow:var(--shadow);
+    overflow:hidden;
+  }
+  .doc-card{
+    background:var(--panel);
+    padding:12px 16px;
     cursor:pointer;
     display:flex;
-    flex-direction:column;
-    gap:8px;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px 16px;
     position:relative;
+    border-bottom:1px solid var(--border);
   }
-  .doc-card:hover{border-color:var(--accent);}
-  .doc-top{display:flex;align-items:flex-start;gap:10px;}
+  .doc-card:last-child{border-bottom:none;}
+  .doc-card:hover{background:var(--panel-2);}
+  .doc-top{display:flex;align-items:center;gap:10px;flex:1 1 260px;min-width:0;}
   .doc-icon{
-    width:38px;height:38px;border-radius:9px;flex:0 0 auto;
+    width:36px;height:36px;border-radius:9px;flex:0 0 auto;
     display:flex;align-items:center;justify-content:center;
-    font-size:18px;background:var(--accent-dim);color:var(--accent);
+    font-size:17px;background:var(--accent-dim);color:var(--accent);
   }
-  .doc-name{font-weight:600;font-size:14px;line-height:1.3;word-break:break-word;}
-  .doc-folder{font-size:12px;color:var(--text-dim);}
-  .doc-tags{display:flex;flex-wrap:wrap;gap:5px;}
+  .doc-name{font-weight:600;font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .doc-folder{font-size:12px;color:var(--text-dim);white-space:nowrap;}
+  .doc-tags{display:flex;flex-wrap:wrap;gap:5px;flex:0 1 auto;}
   .doc-tag{
     font-size:11px;background:var(--panel-2);border:1px solid var(--border);
     padding:2px 8px;border-radius:20px;color:var(--text-dim);
   }
   .exp-badge{
     font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;
-    align-self:flex-start;
+    flex:0 0 auto;margin-left:auto;white-space:nowrap;
   }
   .exp-badge.expired{background:var(--danger-dim);color:var(--danger);}
   .exp-badge.soon{background:var(--warn-dim);color:var(--warn);}
@@ -1199,6 +1203,38 @@ function iconForType(type) {
   return { id:'🪪', certificate:'🎓', contract:'📄', pdf:'📑', other:'🗃️' }[type] || '🗃️';
 }
 
+// ---------- Auto-tagging from document name ----------
+const TAG_STOPWORDS = new Set([
+  // English
+  'the','a','an','of','for','and','or','to','in','on','at','is','are','my','your','this','that',
+  'document','doc','docs','file','files','copy','scan','scanned','final','new','old','draft',
+  'untitled','image','img','photo','pic','v1','v2','v3',
+  // Arabic
+  'في','من','على','إلى','عن','مع','هذا','هذه','ذلك','التي','الذي','و','أو','ثم','قد'
+]);
+
+// Guesses a handful of tags from a document's name — split into words, drop
+// stopwords/pure numbers, strip the Arabic definite article ("ال") for a
+// cleaner tag, lowercase Latin words, and cap at 5.
+function autoTagsFromName(name) {
+  if (!name) return [];
+  const rawWords = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const seen = new Set();
+  const tags = [];
+  for (let raw of rawWords) {
+    if (/^\d+$/.test(raw)) continue;
+    let tag = /[A-Za-z]/.test(raw) ? raw.toLowerCase() : raw;
+    if (/^ال/.test(tag) && tag.length > 4) tag = tag.slice(2);
+    if (tag.length < 2) continue;
+    if (TAG_STOPWORDS.has(tag)) continue;
+    if (seen.has(tag)) continue;
+    seen.add(tag);
+    tags.push(tag);
+    if (tags.length >= 5) break;
+  }
+  return tags;
+}
+
 // ---------- Load & persist ----------
 async function loadAll() {
   documents = await idbGetAll('documents');
@@ -1208,6 +1244,18 @@ async function loadAll() {
     folders = folderRow.value;
   } else {
     await idbPut('meta', { key: 'folders', value: folders });
+  }
+
+  // Give any document that has no tags yet a first guess at tags from its
+  // name, so documents added before this feature aren't left untagged.
+  for (const doc of documents) {
+    if (!doc.tags || !doc.tags.length) {
+      const auto = autoTagsFromName(doc.name);
+      if (auto.length) {
+        doc.tags = auto;
+        await idbPut('documents', doc);
+      }
+    }
   }
 }
 async function saveFolders() {
@@ -1349,7 +1397,7 @@ function renderGrid() {
     return;
   }
   empty.style.display = 'none';
-  grid.style.display = 'grid';
+  grid.style.display = 'flex';
 
   list.forEach(doc => {
     const status = expiryStatus(doc.expiry);
@@ -1363,8 +1411,8 @@ function renderGrid() {
           <div class="doc-folder">📁 ${escapeHtml(doc.folder || '—')}</div>
         </div>
       </div>
-      ${doc.expiry ? `<div class="exp-badge ${status}">${status === 'expired' ? 'Expired ' + fmtDate(doc.expiry) : status === 'soon' ? 'Expires ' + fmtDate(doc.expiry) : 'Valid until ' + fmtDate(doc.expiry)}</div>` : `<div class="exp-badge none">No expiration</div>`}
       <div class="doc-tags">${(doc.tags||[]).map(t => `<span class="doc-tag">${escapeHtml(t)}</span>`).join('')}</div>
+      ${doc.expiry ? `<div class="exp-badge ${status}">${status === 'expired' ? 'Expired ' + fmtDate(doc.expiry) : status === 'soon' ? 'Expires ' + fmtDate(doc.expiry) : 'Valid until ' + fmtDate(doc.expiry)}</div>` : `<div class="exp-badge none">No expiration</div>`}
     `;
     card.addEventListener('click', () => openViewer(doc.id));
     grid.appendChild(card);
@@ -1500,9 +1548,25 @@ function renderTagPills() {
   });
 }
 
+// Auto-suggest tags from the name as soon as the person moves on from it —
+// only when they haven't already added tags of their own.
+document.getElementById('fieldName').addEventListener('blur', () => {
+  if (currentTags.length) return;
+  const auto = autoTagsFromName(document.getElementById('fieldName').value.trim());
+  if (auto.length) {
+    currentTags = auto;
+    renderTagPills();
+  }
+});
+
 document.getElementById('saveDocBtn').addEventListener('click', async () => {
   const name = document.getElementById('fieldName').value.trim();
   if (!name) { showToast('Please enter a document name'); return; }
+  if (!currentTags.length) {
+    // Fallback in case the blur handler above never fired.
+    currentTags = autoTagsFromName(name);
+    if (currentTags.length) renderTagPills();
+  }
   const folder = document.getElementById('fieldFolder').value;
   const type = document.getElementById('fieldType').value;
   const issue = document.getElementById('fieldIssue').value;
