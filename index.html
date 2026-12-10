@@ -749,12 +749,78 @@ async function driveApiFetch(url, options = {}) {
   return res.json();
 }
 
-async function directCreateFolder(name) {
+async function directCreateFolder(name, parentId) {
   return driveApiFetch('https://www.googleapis.com/drive/v3/files', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder' })
+    body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', parents: parentId ? [parentId] : undefined })
   });
+}
+
+async function directMoveToFolder(fileId, newParentId, oldParentId) {
+  return driveApiFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?addParents=${encodeURIComponent(newParentId)}&removeParents=${encodeURIComponent(oldParentId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({})
+  });
+}
+
+const APP_FOLDER_NAME = 'Document Vault';
+let appFolderIdCache = null;
+let legacyBackupsMigrated = false;
+
+// Finds (or creates) a single "Document Vault" folder in the user's Drive so
+// every backup lives inside it instead of scattered at the root. Cached for
+// the lifetime of the page so repeated syncs don't re-search every time.
+async function findOrCreateAppFolder() {
+  if (appFolderIdCache) return appFolderIdCache;
+
+  if (mcpCap) {
+    const found = await callDrive('search_files', {
+      query: `title = '${APP_FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and parentId = 'root' and trashed = false`,
+      pageSize: 5,
+      excludeContentSnippets: true
+    });
+    const files = (found && found.files) || [];
+    const existing = files.find(f => (f.title || f.name) === APP_FOLDER_NAME);
+    if (existing && existing.id) {
+      appFolderIdCache = existing.id;
+      return appFolderIdCache;
+    }
+    const created = await callDrive('create_file', {
+      title: APP_FOLDER_NAME,
+      contentMimeType: 'application/vnd.google-apps.folder'
+    });
+    appFolderIdCache = created && (created.id || (created.file && created.file.id));
+    return appFolderIdCache;
+  }
+
+  const q = encodeURIComponent(`name = '${APP_FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and 'root' in parents and trashed = false`);
+  const data = await driveApiFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=5&fields=files(id,name)`);
+  if (data.files && data.files.length) {
+    appFolderIdCache = data.files[0].id;
+  } else {
+    const created = await directCreateFolder(APP_FOLDER_NAME, 'root');
+    appFolderIdCache = created && created.id;
+  }
+
+  // One-time cleanup: pull any backup folders this app left at the Drive root
+  // before this version existed into the new "Document Vault" folder, so
+  // nothing stays loose at the root going forward.
+  if (appFolderIdCache && !legacyBackupsMigrated) {
+    legacyBackupsMigrated = true;
+    try {
+      const legacyQ = encodeURIComponent("mimeType='application/vnd.google-apps.folder' and name contains 'Document Vault Backup' and 'root' in parents and trashed=false");
+      const legacy = await driveApiFetch(`https://www.googleapis.com/drive/v3/files?q=${legacyQ}&pageSize=50&fields=files(id,name)`);
+      for (const f of (legacy.files || [])) {
+        await directMoveToFolder(f.id, appFolderIdCache, 'root');
+      }
+    } catch (e) {
+      console.warn('Could not migrate older root-level Drive backups into the Document Vault folder', e);
+    }
+  }
+
+  return appFolderIdCache;
 }
 
 async function directUploadFile({ name, parentId, mimeType, base64Data }) {
@@ -785,17 +851,22 @@ async function syncToGoogleDrive() {
       await ensureGoogleAccessToken();
     }
 
+    btn.textContent = 'Opening Document Vault folder…';
+    const appFolderId = await findOrCreateAppFolder();
+    if (!appFolderId) throw new Error('Could not find or create the "Document Vault" folder in Drive.');
+
     const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ');
     btn.textContent = 'Creating folder…';
     let folderId;
     if (useMcp) {
       const folder = await callDrive('create_file', {
         title: `Document Vault Backup — ${stamp}`,
+        parentId: appFolderId,
         contentMimeType: 'application/vnd.google-apps.folder'
       });
       folderId = folder && (folder.id || (folder.file && folder.file.id));
     } else {
-      const folder = await directCreateFolder(`Document Vault Backup — ${stamp}`);
+      const folder = await directCreateFolder(`Document Vault Backup — ${stamp}`, appFolderId);
       folderId = folder && folder.id;
     }
     if (!folderId) throw new Error('Could not read the new Drive folder id back from the response.');
@@ -883,8 +954,9 @@ function blobToDataUrl(blob) {
   });
 }
 
-async function directListDriveBackupFolders() {
-  const q = encodeURIComponent("mimeType='application/vnd.google-apps.folder' and name contains 'Document Vault Backup' and trashed=false");
+async function directListDriveBackupFolders(appFolderId) {
+  // Only inside the app's own "Document Vault" folder now, not the Drive root.
+  const q = encodeURIComponent(`'${appFolderId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`);
   const data = await driveApiFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=createdTime desc&pageSize=10&fields=files(id,name,createdTime)`);
   return data.files || [];
 }
@@ -908,8 +980,12 @@ async function restoreFromGoogleDrive() {
     btn.textContent = 'Connecting to Google…';
     await ensureGoogleAccessToken();
 
+    btn.textContent = 'Opening Document Vault folder…';
+    const appFolderId = await findOrCreateAppFolder();
+    if (!appFolderId) throw new Error('Could not find the "Document Vault" folder in Drive.');
+
     btn.textContent = 'Finding latest backup…';
-    const backupFolders = await directListDriveBackupFolders();
+    const backupFolders = await directListDriveBackupFolders(appFolderId);
     if (!backupFolders.length) {
       showToast('No backups found in Google Drive yet — use "Sync to Drive" on a device with your documents first.');
       return;
