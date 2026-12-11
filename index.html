@@ -389,7 +389,7 @@
 <body>
 
 <div class="auth-gate" id="authGate" style="display:none;">
-  <div class="gate-card">
+  <div class="gate-card" id="unlockCard" style="display:none;">
     <div class="gate-mark">🔒</div>
     <h1>Document Vault Locked</h1>
     <p>Unlock to view your documents on this device.</p>
@@ -405,6 +405,33 @@
     <div class="gate-recover">
       <span class="link" id="gateForgotBtn">Forgot password? Reset with Google account</span>
     </div>
+  </div>
+
+  <div class="gate-card" id="setupCard" style="display:none;">
+    <div class="gate-mark">🔐</div>
+    <h1>Secure Your Vault</h1>
+    <p id="setupIntro">Set a password and enable Face ID / Touch ID to protect your documents on this device. Both are required before you can continue.</p>
+
+    <div id="setupPasswordSection">
+      <div class="field" style="text-align:left;">
+        <label>Create a password</label>
+        <input type="password" id="setupPassword" placeholder="New password" />
+      </div>
+      <div class="field" style="text-align:left;">
+        <label>Confirm password</label>
+        <input type="password" id="setupConfirmPassword" placeholder="Re-enter password" />
+      </div>
+      <button id="setupSavePasswordBtn"><span>Save Password</span></button>
+    </div>
+
+    <div id="setupBiometricSection" style="display:none;margin-top:14px;">
+      <button id="setupEnableBiometricBtn">
+        <span>🆔</span><span>Enable Face ID / Touch ID</span>
+      </button>
+    </div>
+
+    <div class="gate-error" id="setupError"></div>
+    <div class="hint" id="setupChecklist" style="margin-top:16px;text-align:left;"></div>
   </div>
 </div>
 
@@ -1944,6 +1971,8 @@ async function verifyBiometric() {
 
 function showLockGate(errorMsg) {
   document.getElementById('authGate').style.display = 'flex';
+  document.getElementById('setupCard').style.display = 'none';
+  document.getElementById('unlockCard').style.display = 'block';
   document.getElementById('appRoot').style.visibility = 'hidden';
   const err = document.getElementById('gateError');
   if (errorMsg) { err.textContent = errorMsg; err.style.display = 'block'; }
@@ -1963,6 +1992,83 @@ function configureGateControls() {
   document.getElementById('gateUnlockBtn').style.display = hasPasswordSet() ? 'flex' : 'none';
   document.getElementById('gateBiometricBtn').style.display = hasBiometricSet() ? 'flex' : 'none';
 }
+
+// ---------- Mandatory setup (password + Face ID / Touch ID, no skip) ----------
+// The vault is secured with BOTH a password and, wherever this device/browser
+// supports it, Face ID / Touch ID — there is no "skip for now": the app stays
+// locked behind this screen until both are set up.
+let setupNeedsBiometric = false; // resolved once, at startup, from this device's capability
+
+function setupChecklistHtml() {
+  const pwDone = hasPasswordSet();
+  const bioDone = !setupNeedsBiometric || hasBiometricSet();
+  return [
+    `${pwDone ? '✅' : '⬜️'} Password`,
+    setupNeedsBiometric ? `${bioDone ? '✅' : '⬜️'} Face ID / Touch ID` : null,
+  ].filter(Boolean).join('&nbsp;&nbsp;&nbsp;');
+}
+
+function refreshSetupCard() {
+  document.getElementById('setupChecklist').innerHTML = setupChecklistHtml();
+  const pwDone = hasPasswordSet();
+  document.getElementById('setupPasswordSection').style.display = pwDone ? 'none' : 'block';
+  document.getElementById('setupBiometricSection').style.display = (setupNeedsBiometric && !hasBiometricSet()) ? 'block' : 'none';
+  document.getElementById('setupIntro').textContent = setupNeedsBiometric
+    ? 'Set a password and enable Face ID / Touch ID to protect your documents on this device. Both are required before you can continue.'
+    : 'Set a password to protect your documents on this device. This is required before you can continue.';
+}
+
+function showSetupError(msg) {
+  const err = document.getElementById('setupError');
+  if (msg) { err.textContent = msg; err.style.display = 'block'; }
+  else { err.style.display = 'none'; }
+}
+
+async function maybeCompleteSetup() {
+  if (hasPasswordSet() && (!setupNeedsBiometric || hasBiometricSet())) {
+    await unlockApp();
+    showToast('Your vault is secured.');
+    return true;
+  }
+  refreshSetupCard();
+  return false;
+}
+
+async function showSetupGate() {
+  setupNeedsBiometric = await biometricAvailable();
+  document.getElementById('authGate').style.display = 'flex';
+  document.getElementById('unlockCard').style.display = 'none';
+  document.getElementById('setupCard').style.display = 'block';
+  document.getElementById('appRoot').style.visibility = 'hidden';
+  showSetupError(null);
+  refreshSetupCard();
+}
+
+document.getElementById('setupSavePasswordBtn').addEventListener('click', async () => {
+  const next = document.getElementById('setupPassword').value;
+  const confirmPw = document.getElementById('setupConfirmPassword').value;
+  if (!next || next.length < 4) { showSetupError('Password must be at least 4 characters'); return; }
+  if (next !== confirmPw) { showSetupError('Passwords do not match'); return; }
+  await setPassword(next);
+  document.getElementById('setupPassword').value = '';
+  document.getElementById('setupConfirmPassword').value = '';
+  showSetupError(null);
+  await maybeCompleteSetup();
+});
+
+document.getElementById('setupEnableBiometricBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('setupEnableBiometricBtn');
+  btn.disabled = true;
+  try {
+    await enableBiometric();
+    showSetupError(null);
+    await maybeCompleteSetup();
+  } catch (e) {
+    showSetupError(e && e.message ? e.message : 'Could not set up Face ID / Touch ID — try again.');
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 async function tryBiometricUnlock() {
   const btn = document.getElementById('gateBiometricBtn');
@@ -2078,18 +2184,16 @@ document.getElementById('secLockNowBtn').addEventListener('click', () => {
 });
 
 // ---------- Init ----------
-if (appHasLock()) {
-  configureGateControls();
-  showLockGate();
-} else {
-  document.getElementById('authGate').style.display = 'none';
-  document.getElementById('appRoot').style.visibility = 'visible';
-  (async function init() {
-    await loadAll();
-    populateFolderSelect(folders[0]);
-    render();
-  })();
-}
+(async function initGate() {
+  const bioAvail = await biometricAvailable();
+  const setupComplete = hasPasswordSet() && (!bioAvail || hasBiometricSet());
+  if (!setupComplete) {
+    await showSetupGate();
+  } else {
+    configureGateControls();
+    showLockGate();
+  }
+})();
 </script>
 </body>
 </html>
