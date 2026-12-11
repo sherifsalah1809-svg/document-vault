@@ -2,7 +2,7 @@
 // and basic offline support for the app shell. Everything (your documents)
 // lives in IndexedDB on-device; this only caches the static app files.
 
-const CACHE_NAME = 'document-vault-v2';
+const CACHE_NAME = 'document-vault-v3';
 const APP_SHELL = [
   './',
   './index.html',
@@ -41,6 +41,27 @@ self.addEventListener('fetch', (event) => {
   // as online.
   if (url.origin !== self.location.origin) return;
 
+  // The page itself (navigations, and index.html directly): always try the
+  // network first so a deploy is visible on the very next load, not one
+  // reload behind. Only fall back to the cached copy when offline.
+  const isPage = req.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/');
+  if (isPage) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Everything else (icons, manifest): cache-first for instant loads,
+  // refreshed in the background — these rarely change.
   event.respondWith(
     caches.match(req).then((cached) => {
       const network = fetch(req)
@@ -51,8 +72,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => cached || caches.match('./index.html'));
-      // Cache-first for instant loads while installed; refresh cache in background.
+        .catch(() => cached);
       return cached || network;
     })
   );
