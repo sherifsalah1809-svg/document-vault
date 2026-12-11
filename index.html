@@ -136,6 +136,9 @@
   .auth-gate button:disabled{opacity:.65; cursor:default;}
   .auth-gate button svg{background:#fff; border-radius:3px; padding:1px;}
   .auth-gate .gate-error{color:var(--danger); font-size:13px; margin-top:16px; display:none;}
+  .auth-gate .gate-recover{margin-top:18px;}
+  .auth-gate .field{margin-bottom:14px;}
+  .link{color:var(--accent); font-size:13px; cursor:pointer; text-decoration:underline;}
   .profile-badge{
     display:flex;align-items:center;gap:8px;
     padding:4px 12px 4px 4px;
@@ -322,6 +325,7 @@
   }
   .field input[type=text],
   .field input[type=date],
+  .field input[type=password],
   .field select,
   .field textarea{
     width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--border);
@@ -384,16 +388,23 @@
 </head>
 <body>
 
-<div class="auth-gate" id="authGate">
+<div class="auth-gate" id="authGate" style="display:none;">
   <div class="gate-card">
-    <div class="gate-mark">🗂️🔒</div>
-    <h1>Document Vault</h1>
-    <p>This vault only opens for Sherif Salah's Google account. Sign in to unlock your documents on this device.</p>
-    <button id="gateSignInBtn">
-      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 6.1 29.5 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 15.1 18.9 12 24 12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 6.1 29.5 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.4 26.7 36 24 36c-5.3 0-9.7-3.1-11.3-7.6l-6.5 5C9.6 39.6 16.3 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.2 5.7l6.2 5.2C40.5 36.6 44 31 44 24c0-1.3-.1-2.7-.4-3.5z"/></svg>
-      <span>Sign in with Google</span>
+    <div class="gate-mark">🔒</div>
+    <h1>Document Vault Locked</h1>
+    <p>Unlock to view your documents on this device.</p>
+    <button id="gateBiometricBtn" style="display:none;margin-bottom:10px;">
+      <span>🆔</span><span>Unlock with Face ID / Touch ID</span>
     </button>
+    <div class="field" id="gatePasswordWrap" style="text-align:left;">
+      <label>Password</label>
+      <input type="password" id="gatePasswordInput" placeholder="Enter your password" />
+    </div>
+    <button id="gateUnlockBtn"><span>Unlock</span></button>
     <div class="gate-error" id="gateError"></div>
+    <div class="gate-recover">
+      <span class="link" id="gateForgotBtn">Forgot password? Reset with Google account</span>
+    </div>
   </div>
 </div>
 
@@ -410,6 +421,7 @@
       <button class="btn primary" id="addDocBtn">＋ Add Document</button>
       <button class="btn" id="driveSyncBtn" title="Upload all documents and attachments to Google Drive">🔄 Sync to Drive</button>
       <button class="btn" id="driveRestoreBtn" title="Pull your latest Google Drive backup down to this device">⬇️ Restore from Drive</button>
+      <button class="btn" id="securityBtn" title="Secure this app with a password or Face ID / Touch ID">🔒 Security</button>
       <button class="btn" id="installAppBtn" title="Install Document Vault as an app" style="display:none;">📲 Install App</button>
     </div>
     <div class="profile-badge">
@@ -556,6 +568,34 @@
     <div class="modal-actions">
       <button class="btn" data-close="folderModalOverlay">Cancel</button>
       <button class="btn primary" id="createFolderBtn">Create</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="securityModalOverlay">
+  <div class="modal" style="max-width:420px;">
+    <h3><span>App Security</span><span class="close-x" data-close="securityModalOverlay">✕</span></h3>
+    <div class="hint" id="secStatusLine" style="margin-bottom:16px;"></div>
+    <div class="field">
+      <label id="pwFieldLabel">Set a password</label>
+      <input type="password" id="secCurrentPassword" placeholder="Current password" style="display:none;margin-bottom:8px;" />
+      <input type="password" id="secNewPassword" placeholder="New password" />
+    </div>
+    <div class="field">
+      <label>Confirm password</label>
+      <input type="password" id="secConfirmPassword" placeholder="Re-enter new password" />
+    </div>
+    <div class="modal-actions" style="justify-content:space-between;">
+      <button class="btn" id="secRemovePasswordBtn" style="display:none;">Remove Password</button>
+      <button class="btn primary" id="secSavePasswordBtn">Save Password</button>
+    </div>
+    <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
+    <div class="field" id="secBiometricRow" style="display:none;align-items:center;justify-content:space-between;">
+      <label style="margin:0;">Face ID / Touch ID unlock</label>
+      <button class="btn" id="secBiometricToggleBtn">Enable</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="secLockNowBtn">🔒 Lock Now</button>
     </div>
   </div>
 </div>
@@ -1810,15 +1850,99 @@ document.addEventListener('keydown', (e) => {
   }
 })();
 
-// ---------- Sign-in gate ----------
-// Documents never load, and the app never renders, until Google confirms
-// this is ALLOWED_GOOGLE_EMAIL's own browser — same pattern as the other
-// apps (Training App, Budget App). Inside the Claude artifact preview the
-// artifact itself is already private to its owner, so the gate is skipped
-// there and the app opens straight away, as before.
-const isArtifactSandbox = !!(window.claude && typeof window.claude.use === 'function');
+// ---------- App Lock (local password / Face ID / Touch ID) ----------
+// The app itself opens straight away on every device — Google is no longer
+// required just to view your documents. If you want a lock screen, set a
+// password and/or enable Face ID / Touch ID from the Security button in the
+// toolbar; everything is checked on this device only (nothing is sent
+// anywhere). Google sign-in is still used, separately, only when you tap
+// "Sync to Drive" / "Restore from Drive", and as an optional recovery path
+// if you ever forget your password.
+const LOCK_HASH_KEY = 'dv_lock_hash';
+const LOCK_SALT_KEY = 'dv_lock_salt';
+const BIO_CRED_KEY = 'dv_webauthn_id';
+const BIO_ENABLED_KEY = 'dv_biometric_enabled';
 
-function showGate(errorMsg) {
+function bufToB64(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))); }
+function b64ToBuf(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+async function hashPassword(password, saltB64) {
+  const salt = saltB64 ? b64ToBuf(saltB64) : crypto.getRandomValues(new Uint8Array(16)).buffer;
+  const enc = new TextEncoder().encode(password);
+  const combined = new Uint8Array(salt.byteLength + enc.byteLength);
+  combined.set(new Uint8Array(salt), 0);
+  combined.set(enc, salt.byteLength);
+  const digest = await crypto.subtle.digest('SHA-256', combined);
+  return { hashB64: bufToB64(digest), saltB64: bufToB64(salt) };
+}
+
+function hasPasswordSet() { return !!localStorage.getItem(LOCK_HASH_KEY); }
+function hasBiometricSet() { return localStorage.getItem(BIO_ENABLED_KEY) === '1' && !!localStorage.getItem(BIO_CRED_KEY); }
+function appHasLock() { return hasPasswordSet() || hasBiometricSet(); }
+
+async function setPassword(password) {
+  const { hashB64, saltB64 } = await hashPassword(password);
+  localStorage.setItem(LOCK_HASH_KEY, hashB64);
+  localStorage.setItem(LOCK_SALT_KEY, saltB64);
+}
+async function verifyPassword(password) {
+  const salt = localStorage.getItem(LOCK_SALT_KEY);
+  if (!salt) return false;
+  const { hashB64 } = await hashPassword(password, salt);
+  return hashB64 === localStorage.getItem(LOCK_HASH_KEY);
+}
+function removePassword() {
+  localStorage.removeItem(LOCK_HASH_KEY);
+  localStorage.removeItem(LOCK_SALT_KEY);
+}
+
+async function biometricAvailable() {
+  return !!(window.PublicKeyCredential && window.isSecureContext &&
+    await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+}
+
+async function enableBiometric() {
+  const challenge = crypto.getRandomValues(new Uint8Array(32));
+  const userId = crypto.getRandomValues(new Uint8Array(16));
+  const cred = await navigator.credentials.create({
+    publicKey: {
+      challenge,
+      rp: { name: 'Document Vault' },
+      user: { id: userId, name: 'sherif.salah', displayName: 'Sherif Salah' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+      timeout: 60000,
+    }
+  });
+  if (!cred) throw new Error('Face ID / Touch ID setup was cancelled.');
+  localStorage.setItem(BIO_CRED_KEY, bufToB64(cred.rawId));
+  localStorage.setItem(BIO_ENABLED_KEY, '1');
+}
+function disableBiometric() {
+  localStorage.removeItem(BIO_CRED_KEY);
+  localStorage.removeItem(BIO_ENABLED_KEY);
+}
+async function verifyBiometric() {
+  const credIdB64 = localStorage.getItem(BIO_CRED_KEY);
+  if (!credIdB64) throw new Error("Face ID / Touch ID isn't set up on this device.");
+  const challenge = crypto.getRandomValues(new Uint8Array(32));
+  const assertion = await navigator.credentials.get({
+    publicKey: {
+      challenge,
+      allowCredentials: [{ id: b64ToBuf(credIdB64), type: 'public-key' }],
+      userVerification: 'required',
+      timeout: 60000,
+    }
+  });
+  if (!assertion) throw new Error('Face ID / Touch ID verification failed.');
+}
+
+function showLockGate(errorMsg) {
   document.getElementById('authGate').style.display = 'flex';
   document.getElementById('appRoot').style.visibility = 'hidden';
   const err = document.getElementById('gateError');
@@ -1834,37 +1958,135 @@ async function unlockApp() {
   render();
 }
 
-async function attemptSignIn(silent) {
-  const btn = document.getElementById('gateSignInBtn');
-  const label = btn.querySelector('span');
-  btn.disabled = true;
-  if (label) label.textContent = silent ? 'Checking your sign-in…' : 'Connecting to Google…';
-  try {
-    await ensureGoogleAccessToken(silent ? 'none' : '');
-    await unlockApp();
-  } catch (e) {
-    // A failed silent attempt on page load is expected (no active Google
-    // session yet) — just leave the plain sign-in button, no scary error.
-    showGate(silent ? null : (e && e.message ? e.message : 'Sign-in was cancelled or failed. Please try again.'));
-  } finally {
-    btn.disabled = false;
-    if (label) label.textContent = 'Sign in with Google';
-  }
+function configureGateControls() {
+  document.getElementById('gatePasswordWrap').style.display = hasPasswordSet() ? 'block' : 'none';
+  document.getElementById('gateUnlockBtn').style.display = hasPasswordSet() ? 'flex' : 'none';
+  document.getElementById('gateBiometricBtn').style.display = hasBiometricSet() ? 'flex' : 'none';
 }
 
-document.getElementById('gateSignInBtn').addEventListener('click', () => attemptSignIn(false));
+async function tryBiometricUnlock() {
+  const btn = document.getElementById('gateBiometricBtn');
+  btn.disabled = true;
+  try {
+    await verifyBiometric();
+    await unlockApp();
+  } catch (e) {
+    showLockGate(e && e.message ? e.message : 'Face ID / Touch ID failed — try your password.');
+  } finally {
+    btn.disabled = false;
+  }
+}
+document.getElementById('gateBiometricBtn').addEventListener('click', tryBiometricUnlock);
+
+document.getElementById('gateUnlockBtn').addEventListener('click', async () => {
+  const input = document.getElementById('gatePasswordInput');
+  const pw = input.value;
+  if (!pw) { showLockGate('Enter your password.'); return; }
+  if (await verifyPassword(pw)) {
+    input.value = '';
+    await unlockApp();
+  } else {
+    showLockGate('Incorrect password — try again.');
+  }
+});
+document.getElementById('gatePasswordInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('gateUnlockBtn').click();
+});
+
+document.getElementById('gateForgotBtn').addEventListener('click', async () => {
+  try {
+    showLockGate('Verifying your Google account…');
+    await ensureGoogleAccessToken('');
+    removePassword();
+    disableBiometric();
+    await unlockApp();
+    showToast('App lock reset — set a new password or Face ID / Touch ID in Security settings.');
+  } catch (e) {
+    showLockGate(e && e.message ? e.message : 'Could not verify your Google account.');
+  }
+});
+
+// ---------- Security settings modal ----------
+async function refreshSecurityModal() {
+  const hasPw = hasPasswordSet();
+  document.getElementById('pwFieldLabel').textContent = hasPw ? 'Set a new password' : 'Set a password';
+  document.getElementById('secCurrentPassword').style.display = hasPw ? 'block' : 'none';
+  document.getElementById('secRemovePasswordBtn').style.display = hasPw ? 'inline-block' : 'none';
+  document.getElementById('secCurrentPassword').value = '';
+  document.getElementById('secNewPassword').value = '';
+  document.getElementById('secConfirmPassword').value = '';
+
+  const bioRow = document.getElementById('secBiometricRow');
+  if (await biometricAvailable()) {
+    bioRow.style.display = 'flex';
+    document.getElementById('secBiometricToggleBtn').textContent = hasBiometricSet() ? 'Disable' : 'Enable';
+  } else {
+    bioRow.style.display = 'none';
+  }
+
+  document.getElementById('secStatusLine').textContent = appHasLock()
+    ? 'A lock is set — the app asks to unlock each time it opens.'
+    : 'No lock set — the app opens directly. Set a password or enable Face ID / Touch ID below to secure it.';
+}
+
+document.getElementById('securityBtn').addEventListener('click', async () => {
+  await refreshSecurityModal();
+  openModal('securityModalOverlay');
+});
+
+document.getElementById('secSavePasswordBtn').addEventListener('click', async () => {
+  const hasPw = hasPasswordSet();
+  const current = document.getElementById('secCurrentPassword').value;
+  const next = document.getElementById('secNewPassword').value;
+  const confirmPw = document.getElementById('secConfirmPassword').value;
+  if (hasPw && !(await verifyPassword(current))) { showToast('Current password is incorrect'); return; }
+  if (!next || next.length < 4) { showToast('Password must be at least 4 characters'); return; }
+  if (next !== confirmPw) { showToast('Passwords do not match'); return; }
+  await setPassword(next);
+  showToast('Password saved');
+  await refreshSecurityModal();
+});
+
+document.getElementById('secRemovePasswordBtn').addEventListener('click', async () => {
+  const current = document.getElementById('secCurrentPassword').value;
+  if (!(await verifyPassword(current))) { showToast('Enter your current password to remove it'); return; }
+  removePassword();
+  showToast('Password protection removed');
+  await refreshSecurityModal();
+});
+
+document.getElementById('secBiometricToggleBtn').addEventListener('click', async () => {
+  try {
+    if (hasBiometricSet()) {
+      disableBiometric();
+      showToast('Face ID / Touch ID unlock disabled');
+    } else {
+      await enableBiometric();
+      showToast('Face ID / Touch ID unlock enabled');
+    }
+  } catch (e) {
+    showToast(e && e.message ? e.message : 'Could not set up Face ID / Touch ID');
+  }
+  await refreshSecurityModal();
+});
+
+document.getElementById('secLockNowBtn').addEventListener('click', () => {
+  if (!appHasLock()) { showToast('Set a password or enable Face ID / Touch ID first'); return; }
+  closeModal('securityModalOverlay');
+  configureGateControls();
+  showLockGate();
+});
 
 // ---------- Init ----------
-if (isArtifactSandbox) {
-  document.getElementById('authGate').style.display = 'none';
+if (appHasLock()) {
+  configureGateControls();
+  showLockGate();
+} else {
   (async function init() {
     await loadAll();
     populateFolderSelect(folders[0]);
     render();
   })();
-} else {
-  showGate();
-  attemptSignIn(true); // try a silent, no-popup sign-in first
 }
 </script>
 </body>
