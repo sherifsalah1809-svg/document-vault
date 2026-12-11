@@ -668,11 +668,27 @@ async function verifySignedInAccount(accessToken) {
   }
 }
 
-function ensureGoogleAccessToken(promptMode) {
-  if (googleAccessToken) return Promise.resolve(googleAccessToken);
-  if (!gisReady || !window.google || !window.google.accounts || !window.google.accounts.oauth2) {
-    return Promise.reject(new Error('Google Sign-In has not finished loading yet — try again in a moment.'));
+function waitForGis(timeoutMs) {
+  if (gisReady && window.google && window.google.accounts && window.google.accounts.oauth2) {
+    return Promise.resolve();
   }
+  return new Promise((resolve, reject) => {
+    const start = Date.now();
+    const poll = setInterval(() => {
+      if (gisReady && window.google && window.google.accounts && window.google.accounts.oauth2) {
+        clearInterval(poll);
+        resolve();
+      } else if (Date.now() - start > timeoutMs) {
+        clearInterval(poll);
+        reject(new Error('Could not reach Google Sign-In — check your internet connection and try again.'));
+      }
+    }, 200);
+  });
+}
+
+async function ensureGoogleAccessToken(promptMode) {
+  if (googleAccessToken) return googleAccessToken;
+  await waitForGis(10000);
   return new Promise((resolve, reject) => {
     gisTokenClient = google.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
@@ -1822,7 +1838,7 @@ async function attemptSignIn(silent) {
   const btn = document.getElementById('gateSignInBtn');
   const label = btn.querySelector('span');
   btn.disabled = true;
-  if (label) label.textContent = silent ? 'Checking your sign-in…' : 'Signing in…';
+  if (label) label.textContent = silent ? 'Checking your sign-in…' : 'Connecting to Google…';
   try {
     await ensureGoogleAccessToken(silent ? 'none' : '');
     await unlockApp();
