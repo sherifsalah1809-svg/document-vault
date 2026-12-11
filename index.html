@@ -2082,6 +2082,8 @@ if (appHasLock()) {
   configureGateControls();
   showLockGate();
 } else {
+  document.getElementById('authGate').style.display = 'none';
+  document.getElementById('appRoot').style.visibility = 'visible';
   (async function init() {
     await loadAll();
     populateFolderSelect(folders[0]);
